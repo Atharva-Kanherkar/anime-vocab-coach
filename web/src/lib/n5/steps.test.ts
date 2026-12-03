@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { N5LessonProgress } from "../../../../shared/n5/contracts";
-import { completedSteps, localStepsKey, parseLocalSteps, sectionIndex, stepsFor, unitPercent } from "./steps";
+import { STUDY_TRACK_ID, completedSteps, localStepsKey, parseLocalSteps, sectionIndex, sectionsFor, stepsFor, unitLabel, unitPercent } from "./steps";
 
 const progress = (p: Partial<N5LessonProgress>): N5LessonProgress => ({ lessonId: "l", status: "not_started", bestPercent: null, watched: false, speaking: "not_started", heard: [], ...p });
 
@@ -31,6 +31,20 @@ describe("unit steps", () => {
     expect(localStepsKey("a:b", "c")).not.toBe(localStepsKey("a", "b:c"));
   });
   it("maps units to the four sections", () => {
-    expect([1, 6, 7, 12, 13, 18, 19, 24, 99].map(sectionIndex)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3]);
+    expect([1, 6, 7, 12, 13, 18, 19, 24, 99].map((u) => sectionIndex(u))).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 3]);
+    expect([1, 2, 3, 7, 8, 13, 14, 17].map((u) => sectionIndex(u, STUDY_TRACK_ID))).toEqual([0, 0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it("covers every study unit with exactly one section, in order", () => {
+    const covered = sectionsFor(STUDY_TRACK_ID).flatMap((s) => Array.from({ length: s.range[1] - s.range[0] + 1 }, (_, i) => s.range[0] + i));
+    expect(covered).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    expect(sectionsFor("your-lie-in-april-2014")).toHaveLength(4);
+  });
+
+  it("labels units by episode, or by kind on the study track", () => {
+    expect(unitLabel({ kind: "episode", episode: { number: 3, title: "Inside Spring" } })).toBe("Episode 3 · Inside Spring");
+    expect(unitLabel({ kind: "final", episode: null })).toBe("Season final");
+    expect(unitLabel({ kind: "study", episode: null }, STUDY_TRACK_ID)).toBe("Study unit");
+    expect(unitLabel({ kind: "final", episode: null }, STUDY_TRACK_ID)).toBe("Final · mock JLPT N5");
   });
 });

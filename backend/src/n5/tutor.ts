@@ -5,7 +5,7 @@ import { render } from "./text";
 export const MAX_LEARNER_TURNS = 10;
 
 /** Romaji words the course teaches, minus English homographs and names. Used to keep English notes script-pure. */
-const HOMOGRAPHS = new Set(["piano", "pan", "a", "i", "to", "no", "de", "mo", "ka", "ne", "yo", "e", "o", "ni", "ga", "wa", "un", "ii", "san", "hai", "are", "kore", "sore", "made", "ban", "han", "ten", "pen", "mise", "basu", "hon", "kousei", "kaori", "tsubaki", "watari", "emi", "takeshi", "nagi", "seto", "haru"]);
+const HOMOGRAPHS = new Set(["piano", "pan", "a", "i", "to", "no", "de", "mo", "ka", "ne", "yo", "e", "o", "ni", "ga", "wa", "un", "ii", "san", "hai", "are", "kore", "sore", "made", "ban", "han", "ten", "pen", "mise", "basu", "hon", "kousei", "kaori", "tsubaki", "watari", "emi", "takeshi", "nagi", "seto", "haru", "tanaka", "yamada", "rina", "ken"]);
 let romajiWords: Set<string> | null = null;
 export function courseRomajiWords(): Set<string> {
   if (romajiWords) return romajiWords;

@@ -11,7 +11,7 @@ import { CourseFailure, courseRequest, Failure, Loading, newKey, useCourse } fro
 import { PlayButton, playAudio } from "./audio";
 import { PlayerShell, StepBar } from "./player";
 import { CourseGuide, StepGuide } from "./guide";
-import { SECTIONS, completedSteps, markLocalStep, readLocalSteps, sectionIndex, stepsFor, type StepId } from "@/lib/n5/steps";
+import { completedSteps, isStudyTrack, markLocalStep, readLocalSteps, sectionIndex, sectionsFor, stepsFor, type StepId } from "@/lib/n5/steps";
 
 export function CourseLesson({ lessonId, ownerId, script }: { lessonId: string; ownerId: string; script?: N5Script }) {
   const load = useCallback(
@@ -97,16 +97,18 @@ function LessonContent({
   }
   const doneSet = completedSteps(lesson.kind, status ? { ...status, watched: watched || status.watched } : { lessonId: lesson.id, status: "not_started", bestPercent: null, watched, speaking: "not_started", heard: [] }, local);
   const position = steps.indexOf(step);
-  const section = SECTIONS[sectionIndex(lesson.unit)];
+  const sectionNumber = sectionIndex(lesson.unit, lesson.trackId);
+  const section = sectionsFor(lesson.trackId)[sectionNumber];
+  const study = isStudyTrack(lesson.trackId);
   const ja = lesson.script === "kana" ? "ja" : undefined;
   return (
     <PlayerShell ownerId={ownerId} lessonId={lesson.id} step={step} localDone={local} onStep={go}>
       <header className="n5-unit-head">
         <nav className="n5-crumbs n5-crumbs-light" aria-label="Breadcrumb">
-          <Link href="/app/n5">Course home</Link> <span aria-hidden>›</span> Section {sectionIndex(lesson.unit) + 1}: {section.title} <span aria-hidden>›</span> Unit {lesson.unit}
+          <Link href="/app/n5">Course home</Link> <span aria-hidden>›</span> Section {sectionNumber + 1}: {section.title} <span aria-hidden>›</span> Unit {lesson.unit}
         </nav>
         <p className="n5-eyebrow">
-          Unit {lesson.unit} · {lesson.episode ? `Your Lie in April, episode ${lesson.episode.number}: ${lesson.episode.title}` : lesson.kind === "final" ? "Season final" : "Study unit"} · {lesson.script}
+          Unit {lesson.unit} · {lesson.episode ? `Your Lie in April, episode ${lesson.episode.number}: ${lesson.episode.title}` : study ? (lesson.kind === "final" ? "N5 Study final" : "N5 Study") : lesson.kind === "final" ? "Season final" : "Study unit"} · {lesson.script}
         </p>
         <h1>{lesson.title}</h1>
         <p className="n5-lead">{lesson.canDo}</p>
@@ -194,6 +196,61 @@ function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: 
   }
   return (
     <>
+      {(lesson.notes ?? []).map((note) => (
+        <section key={note.heading} className="n5-panel n5-notes">
+          <p className="n5-eyebrow">Lesson notes</p>
+          <h2>{note.heading}</h2>
+          {note.body.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+          {note.table && (
+            <div className="n5-note-table">
+              <table>
+                <thead>
+                  <tr>
+                    {note.table.head.map((h, i) => (
+                      <th key={i} scope="col">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {note.table.rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((cell, j) => (
+                        <td key={j}>
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {note.examples.length > 0 && (
+            <ul className="n5-examples">
+              {note.examples.map((e) => (
+                <li key={e.audio}>
+                  <PlayButton path={`/audio/${e.audio}`} label={e.text} kana={kana ? e.text : undefined} compact />
+                  <span>
+                    <strong data-owned-japanese lang={ja}>
+                      {e.text}
+                    </strong>
+                    <small>{e.english}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {note.trap && (
+            <p className="n5-callout n5-trap">
+              <strong>Watch out:</strong> {note.trap}
+            </p>
+          )}
+        </section>
+      ))}
       <section className="n5-panel" aria-labelledby="n5-words-title">
         <div className="n5-row">
           <h2 id="n5-words-title">Words</h2>
@@ -307,7 +364,7 @@ function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: 
             </li>
           ))}
         </ol>
-        <p className="n5-muted">Original practice sentences written for this course, not lines from the show.</p>
+        <p className="n5-muted">{lesson.episode ? "Original practice sentences written for this course, not lines from the show." : "Original practice sentences written for this course."}</p>
       </section>
       <div className="n5-actions n5-end">
         <button type="button" className="n5-primary n5-big" onClick={onDone}>

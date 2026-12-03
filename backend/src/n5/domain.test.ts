@@ -91,7 +91,7 @@ describe("public rendering and server grading", () => {
   it.each(["romaji", "kana"] as const)("returns only public fields in %s for every lesson", (script) => {
     for (const l of LESSONS) {
       const pub = publicLesson(l, script);
-      expect(pub).toMatchObject({ apiVersion: 1, id: l.id, courseId: "n5-foundations", contentVersion: CONTENT_VERSION, episodeId: l.episodeId, script, status: "unreviewed_preview", trackId: TRACK_ID, unit: l.unit });
+      expect(pub).toMatchObject({ apiVersion: 1, id: l.id, courseId: "n5-foundations", contentVersion: CONTENT_VERSION, episodeId: l.episodeId, script, status: "unreviewed_preview", trackId: l.trackId, unit: l.unit });
       expect(pub.questions).toHaveLength(l.questions.length);
       pub.questions.forEach((q, i) => {
         const source = l.questions[i];

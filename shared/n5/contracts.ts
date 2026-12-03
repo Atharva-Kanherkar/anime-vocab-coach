@@ -11,6 +11,8 @@ export interface N5Catalog {
 }
 export interface N5Course {
   apiVersion: 1; courseId: string; contentVersion: string;
+  /** The track these units belong to; older servers omit it (Your Lie in April). */
+  trackId?: string;
   units: readonly {
     id: string; number: number; title: string; status: "planned" | "unreviewed_preview";
     lessonId: string; kind: "episode" | "study" | "final"; episode: { number: number; title: string } | null;
@@ -63,6 +65,8 @@ export interface N5Lesson {
   summary: string | null;
   summarySource: string | null;
   canDo: string;
+  /** Detailed teaching notes shown before the words; empty for anime units. */
+  notes?: N5Note[];
   vocabulary: { id: string; reading: string; meaning: string; audio: string }[];
   grammar: { id: string; title: string; explanation: string; example: string; examples: N5Spoken[] }[];
   dialogue: (N5Spoken & { speaker: "A" | "B" })[];
@@ -71,6 +75,14 @@ export interface N5Lesson {
   speaking: { goal: string; opener: N5Spoken; prompts: string[] };
   previousLessonId: string | null;
   nextLessonId: string | null;
+}
+export interface N5Note {
+  heading: string;
+  body: string[];
+  table?: { head: string[]; rows: string[][] };
+  examples: N5Spoken[];
+  /** A common wrong belief, then the correction. */
+  trap?: string;
 }
 export interface N5Answer { questionId: string; value: string }
 export interface N5Result {

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { N5Answer, N5Attempt, N5Conversation, N5Enrolment, N5Export, N5ExtensionState, N5Feedback, N5LessonProgress, N5Progress, N5Result, N5ReviewEvent, N5Reviews, N5Script, N5SpeakingResult, N5SpeakingStatus, N5Text, N5Turn } from "../../../shared/n5/contracts";
-import { CONTENT_VERSION, COURSE_ID, LESSONS, lessonById, publicLesson, type PrivateLesson } from "./course";
+import { CONTENT_VERSION, COURSE_ID, LESSONS, TRACK_ID, isTrack, lessonById, publicLesson, type PrivateLesson } from "./course";
 import { type answersSchema, type attemptSchema, type enrolmentSchema, type eventSchema, type heardSchema, completeAnswers, fingerprint, grade, packHash, review } from "./domain";
 
 export class CourseError extends Error {
@@ -223,9 +223,13 @@ export class CourseStore {
         heard: heard.results.filter((row) => row.lesson_id === lesson.id).map((row) => row.word_id),
       });
     }
-    return { enrolment: enrolments.results[0] ?? null, observations: events.results,
+    const enrolment = enrolments.results[0] ?? null;
+    // The next lesson comes from the learner's own track; other tracks keep their progress.
+    const track = isTrack(enrolment?.trackId) ? enrolment!.trackId : TRACK_ID;
+    const trackIds = new Set(LESSONS.filter((l) => l.trackId === track).map((l) => l.id));
+    return { enrolment, observations: events.results,
       attempts: rows.map((row) => ({ id: row.id, lessonId: row.lesson_id, status: row.status, script: row.script, result: row.result })),
-      lessons, nextLessonId: lessons.find((l) => l.status !== "passed")?.lessonId ?? null, mastery: false };
+      lessons, nextLessonId: lessons.find((l) => trackIds.has(l.lessonId) && l.status !== "passed")?.lessonId ?? null, mastery: false };
   }
   /** Best finished speaking evidence per lesson. */
   private async speakingByLesson(): Promise<Map<string, N5SpeakingStatus>> {
@@ -241,7 +245,8 @@ export class CourseStore {
     const enrolment = await this.enrolment();
     const progress = enrolment ? await this.progress() : null;
     // Extension focus is for watching, so it follows the next unfinished lesson that has an episode.
-    const next = progress ? LESSONS.find((l) => l.episodeId && progress.lessons.find((p) => p.lessonId === l.id)?.status !== "passed") : undefined;
+    // The study track has no episodes, so it never sets a focus.
+    const next = progress && enrolment?.trackId === TRACK_ID ? LESSONS.find((l) => l.episodeId && progress.lessons.find((p) => p.lessonId === l.id)?.status !== "passed") : undefined;
     const lesson = next && enrolment ? publicLesson(next, enrolment.script) : null;
     const pack = next ? await packHash(next) : "";
     const active = next ? await this.statement("SELECT id,script FROM n5_attempts WHERE user_id=? AND status='active' AND lesson_id=? AND content_version=? AND pack_hash=? ORDER BY created_at DESC,id LIMIT 5", this.userId, next.id, CONTENT_VERSION, pack).all<{ id: string; script: N5Script }>() : { results: [] };

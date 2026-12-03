@@ -81,6 +81,11 @@
 .n5-chip[data-verdict="close"] { color: var(--av-ink); }
 .n5-chip[data-verdict="retry"] { color: var(--av-danger); border-color: color-mix(in srgb, var(--av-danger) 40%, transparent); }
 .n5-callout { background: var(--n5-soft); border-radius: 8px; padding: var(--s3) var(--s4); }
+.n5-trap { border-left: 3px solid var(--av-ink); }
+.n5-note-table { overflow-x: auto; margin: var(--s3) 0; }
+.n5-note-table table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.n5-note-table th { text-align: left; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--n5-muted); padding: var(--s2) var(--s3); border-bottom: 1px solid var(--av-line); }
+.n5-note-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--av-line); vertical-align: top; }
 .n5-error { border: 1px solid var(--av-danger); color: var(--av-danger); background: var(--n5-bad-soft); border-radius: 8px; padding: var(--s3) var(--s4); }
 .n5-bar { display: block; flex: 1; height: 6px; border-radius: 999px; background: var(--av-line); overflow: hidden; }
 .n5-bar > span { display: block; height: 100%; background: var(--av-ok); border-radius: inherit; }

@@ -23,6 +23,15 @@ export interface ChoiceSource {
   objective?: string;
 }
 export interface WritingSource { id: string; prompt: string; references: string[]; objective?: string }
+/** A longer teaching note: English with embedded kana, an optional table, examples and a trap. */
+export interface NoteSource {
+  heading: string;
+  body: string[];
+  table?: { head: string[]; rows: string[][] };
+  examples?: [src: string, english: string][];
+  /** A common wrong belief, then the correction. */
+  trap?: string;
+}
 export interface UnitSource {
   unit: number;
   title: string;
@@ -35,11 +44,13 @@ export interface UnitSource {
   speaking: { goal: string; opener: [src: string, english: string]; prompts: string[]; casual?: boolean };
   episode: { number: number; title: string; hook: string; summary: string } | null;
   kind: "episode" | "study" | "final";
+  /** Detailed teaching notes shown before the words. Used by the anime-free study track. */
+  notes?: NoteSource[];
 }
 
-const P = (id: string, skill: Skill, prompt: string, choices: string[], explain: string, extra: Partial<ChoiceSource> = {}): ChoiceSource =>
+export const P = (id: string, skill: Skill, prompt: string, choices: string[], explain: string, extra: Partial<ChoiceSource> = {}): ChoiceSource =>
   ({ id, skill, prompt, choices, explain, ...extra });
-const W = (id: string, prompt: string, references: string[], objective?: string): WritingSource => ({ id, prompt, references, ...(objective ? { objective } : {}) });
+export const W = (id: string, prompt: string, references: string[], objective?: string): WritingSource => ({ id, prompt, references, ...(objective ? { objective } : {}) });
 
 export const UNITS: UnitSource[] = [
   {
