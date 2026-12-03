@@ -48,16 +48,18 @@ describe("seeded N5 domain fuzzing", () => {
     }), options);
   });
   it("random objective answers have independently calculated bounded scores and never imply mastery", () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: LESSONS.length }), fc.array(fc.constantFrom("a", "b", "c"), { minLength: 20, maxLength: 20 }), fc.constantFrom("romaji" as const, "kana" as const), (unit, picks, script) => {
-      const lesson = LESSONS[unit - 1];
-      const answers = correctAnswers(script, unit);
+    // Every lesson of every track: the index picks a lesson, and the oracle uses its own track and unit.
+    fc.assert(fc.property(fc.integer({ min: 0, max: LESSONS.length - 1 }), fc.array(fc.constantFrom("a", "b", "c"), { minLength: 20, maxLength: 20 }), fc.constantFrom("romaji" as const, "kana" as const), (index, picks, script) => {
+      const lesson = LESSONS[index];
+      const { unit, trackId } = lesson;
+      const answers = correctAnswers(script, unit, trackId);
       let expected = 0;
       let total = 0;
       lesson.questions.forEach((q, index) => {
         if (q.kind !== "choice") return;
         answers[index].value = picks[total];
         // Oracle: the authored text, not the grader's key.
-        if (q.choices.find((c) => c.id === picks[total])!.text[script] === correctText(unit, q.id, script)) expected++;
+        if (q.choices.find((c) => c.id === picks[total])!.text[script] === correctText(unit, q.id, script, trackId)) expected++;
         total++;
       });
       const result = grade(lesson, answers, script);
