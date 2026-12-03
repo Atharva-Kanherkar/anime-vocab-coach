@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { runtime } from "./runtime";
 import { fingerprint } from "../src/n5/domain";
 import { correctAnswers } from "./answers";
-import { CONTENT_VERSION, COURSE_ID, EPISODE_ID, LESSON_ID, TRACK_ID } from "./answers";
+import { CONTENT_VERSION, COURSE_ID, EPISODE_ID, LESSON_ID, STUDY_TRACK_ID, TRACK_ID } from "./answers";
+import { LESSONS, trackLessons } from "../src/n5/course";
 
 type Runtime = Awaited<ReturnType<typeof runtime>>;
 let app: Runtime;
@@ -103,11 +104,41 @@ describe("real Worker and D1 end-to-end", () => {
     expect((await app.db!.prepare("SELECT COUNT(*) AS n FROM n5_heard").first())?.n).toBe(0);
   });
 
+  it("switches to the anime-free study track and practises a study unit end to end", async () => {
+    const study = trackLessons(STUDY_TRACK_ID);
+    expect((await app.request("/enrolments", { body: { ...enrol, trackId: STUDY_TRACK_ID, idempotencyKey: "study" } })).status).toBe(200);
+    const overview = await (await app.request(`/courses/${COURSE_ID}`)).json();
+    expect(overview.trackId).toBe(STUDY_TRACK_ID);
+    expect(overview.units.map((u: { lessonId: string }) => u.lessonId)).toEqual(study.map((l) => l.id));
+    expect(overview.units.every((u: { episode: unknown }) => u.episode === null)).toBe(true);
+    const lesson = await (await app.request(`/lessons/${study[0].id}`)).json();
+    expect(lesson).toMatchObject({ trackId: STUDY_TRACK_ID, episodeId: null, watchLinks: [], summary: null, previousLessonId: null, nextLessonId: study[1].id });
+    expect(lesson.notes.length).toBeGreaterThan(0);
+    expect(JSON.stringify(lesson)).not.toContain("correctOption");
+    // The extension follows episodes, so a study-track learner gets no Listening focus.
+    expect(await (await app.request("/extension/state")).json()).toMatchObject({ context: null, lesson: null });
+    let progress = await (await app.request("/me/progress")).json();
+    expect(progress.enrolment).toEqual({ trackId: STUDY_TRACK_ID, script: "romaji" });
+    expect(progress.nextLessonId).toBe(study[0].id);
+    const fresh = await (await app.request("/attempts", { body: { ...create, lessonId: study[0].id, idempotencyKey: "study-create" } })).json();
+    const answers = correctAnswers("romaji", 1, STUDY_TRACK_ID);
+    expect((await app.request(`/attempts/${fresh.id}/answers`, { body: { revision: 0, idempotencyKey: "study-answer", answers } })).status).toBe(200);
+    const finished = await (await app.request(`/attempts/${fresh.id}/finish`, { body: { revision: 1 } })).json();
+    expect(finished.result).toMatchObject({ correct: 12, total: 12, objectivePercent: 100, passed: true });
+    progress = await (await app.request("/me/progress")).json();
+    expect(progress.nextLessonId).toBe(study[1].id);
+    // Switching back restores the anime track's outline and next lesson.
+    await app.request("/enrolments", { body: { ...enrol, idempotencyKey: "back" } });
+    expect((await (await app.request(`/courses/${COURSE_ID}`)).json()).trackId).toBe(TRACK_ID);
+    expect((await (await app.request("/me/progress")).json()).nextLessonId).toBe(LESSON_ID);
+    expect((await app.request("/enrolments", { body: { ...enrol, trackId: "spy-x-family-2022", idempotencyKey: "planned" } })).status).toBe(400);
+  });
+
   it.each(["romaji", "kana"])("completes and resumes the %s preview without awarding untested skills", async (script) => {
     const catalog = await app.request("/catalog");
     expect(catalog.status).toBe(200);
     expect(catalog.headers.get("Cache-Control")).toBe("no-store");
-    expect((await catalog.json()).tracks).toHaveLength(6);
+    expect((await catalog.json()).tracks).toHaveLength(7);
     const overview = await (await app.request(`/courses/${COURSE_ID}`)).json();
     expect(overview.units).toHaveLength(24);
     expect(overview.availableLessons).toHaveLength(24); expect(overview.availableLessons[0]).toBe(LESSON_ID);
@@ -134,7 +165,7 @@ describe("real Worker and D1 end-to-end", () => {
     expect(progress.mastery).toBe(false);
     expect(progress.observations).toEqual([{ episodeId: EPISODE_ID, kind: "watch_complete" }]);
     expect(progress.attempts).toEqual([{ id: fresh.id, lessonId: LESSON_ID, status: "complete", script, result: finished.result }]);
-    expect(progress.lessons).toHaveLength(24);
+    expect(progress.lessons).toHaveLength(LESSONS.length);
     expect(progress.lessons[0]).toEqual({ lessonId: LESSON_ID, status: "passed", bestPercent: 100, watched: true, speaking: "not_started", heard: [] });
     expect(progress.nextLessonId).toBe(progress.lessons[1].lessonId);
     expect(progress.enrolment).toEqual({ trackId: TRACK_ID, script });

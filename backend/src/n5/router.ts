@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { N5Catalog } from "../../../shared/n5/contracts";
 import { requireN5Auth } from "./auth";
-import { CLIPS, CONTENT_VERSION, COURSE_ID, TRACKS, courseOutline, lessonById, publicLesson } from "./course";
+import { CLIPS, CONTENT_VERSION, COURSE_ID, TRACKS, TRACK_ID, courseOutline, isTrack, lessonById, publicLesson } from "./course";
 import { answersSchema, attemptSchema, completeAnswers, conversationStartSchema, emptySchema, enrolmentSchema, eventSchema, fingerprint, heardSchema, finishSchema, scriptSchema, invalidAnswerQuestionId, turnSchema, validScript } from "./domain";
 import { FEEDBACK_SCHEMA, fallbackItems, feedbackPrompt, feedbackRequest, matchedItems, orderItems, parseFeedback } from "./feedback";
 import { ProviderError, aiEnabled, speech, structured, transcribe, ttsModel, ttsVoice, type ProviderEnv } from "./provider";
@@ -146,7 +146,9 @@ export async function handleN5(req: Request, env: N5Environment & { AVC_KV: KVNa
     }
     if (path === `/courses/${COURSE_ID}`) {
       method(req, "GET");
-      return response(req, courseOutline());
+      // The outline follows the learner's track; before enrolling it shows the first track.
+      const trackId = (await store.enrolment())?.trackId;
+      return response(req, courseOutline(isTrack(trackId) ? trackId : TRACK_ID));
     }
     if (path === "/enrolments") {
       method(req, "POST");

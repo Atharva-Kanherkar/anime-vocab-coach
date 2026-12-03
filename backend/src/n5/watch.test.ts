@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WATCH_SOURCES, watchLinks } from "./watch";
-import { LESSONS } from "./course";
+import { LESSONS, TRACK_ID } from "./course";
 
 describe("official watch links", () => {
   it("deep-links each episode on services with stable episode pages", () => {
@@ -17,7 +17,8 @@ describe("official watch links", () => {
   });
   it("offers no watch links for units without an episode", () => {
     expect(watchLinks(null)).toEqual([]);
-    expect(LESSONS.filter((l) => !l.episode).map((l) => l.unit)).toEqual([12, 24]);
+    expect(LESSONS.filter((l) => l.trackId === TRACK_ID && !l.episode).map((l) => l.unit)).toEqual([12, 24]);
+    expect(LESSONS.filter((l) => l.trackId !== TRACK_ID).every((l) => !l.episode && !l.episodeId)).toBe(true);
   });
   it("uses only https, untracked, English-labelled sources with ISO regions", () => {
     for (const source of WATCH_SOURCES) {

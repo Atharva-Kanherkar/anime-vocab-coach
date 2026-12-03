@@ -8,7 +8,10 @@
       "properties": {
         "trackId": {
           "type": "string",
-          "const": "your-lie-in-april-2014"
+          "enum": [
+            "your-lie-in-april-2014",
+            "n5-study"
+          ]
         },
         "script": {
           "type": "string",
@@ -61,7 +64,24 @@
             "your-lie-in-april-u21",
             "your-lie-in-april-u22",
             "your-lie-in-april-u23",
-            "your-lie-in-april-u24"
+            "your-lie-in-april-u24",
+            "n5-study-u01",
+            "n5-study-u02",
+            "n5-study-u03",
+            "n5-study-u04",
+            "n5-study-u05",
+            "n5-study-u06",
+            "n5-study-u07",
+            "n5-study-u08",
+            "n5-study-u09",
+            "n5-study-u10",
+            "n5-study-u11",
+            "n5-study-u12",
+            "n5-study-u13",
+            "n5-study-u14",
+            "n5-study-u15",
+            "n5-study-u16",
+            "n5-study-u17"
           ]
         },
         "contentVersion": {
@@ -171,7 +191,24 @@
             "your-lie-in-april-u21",
             "your-lie-in-april-u22",
             "your-lie-in-april-u23",
-            "your-lie-in-april-u24"
+            "your-lie-in-april-u24",
+            "n5-study-u01",
+            "n5-study-u02",
+            "n5-study-u03",
+            "n5-study-u04",
+            "n5-study-u05",
+            "n5-study-u06",
+            "n5-study-u07",
+            "n5-study-u08",
+            "n5-study-u09",
+            "n5-study-u10",
+            "n5-study-u11",
+            "n5-study-u12",
+            "n5-study-u13",
+            "n5-study-u14",
+            "n5-study-u15",
+            "n5-study-u16",
+            "n5-study-u17"
           ]
         },
         "wordIds": {
