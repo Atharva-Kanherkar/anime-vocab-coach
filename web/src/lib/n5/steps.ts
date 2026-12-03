@@ -37,15 +37,37 @@ export function stepsFor(kind: UnitKind): StepId[] {
   return kind === "episode" ? ["learn", "drill", "watch", "practice", "speak"] : ["learn", "drill", "practice", "speak"];
 }
 
-export const SECTIONS = [
+export interface Section { title: string; range: readonly [number, number] }
+/** The anime-free track: plain N5 study units with no episodes. */
+export const STUDY_TRACK_ID = "n5-study";
+export const SECTIONS: readonly Section[] = [
   { title: "First meetings", range: [1, 6] },
   { title: "Daily life", range: [7, 12] },
   { title: "Plans and requests", range: [13, 18] },
   { title: "Real conversations", range: [19, 24] },
-] as const;
-export function sectionIndex(unit: number): number {
-  const index = SECTIONS.findIndex((s) => unit >= s.range[0] && unit <= s.range[1]);
-  return index === -1 ? SECTIONS.length - 1 : index;
+];
+export const STUDY_SECTIONS: readonly Section[] = [
+  { title: "Foundations", range: [1, 2] },
+  { title: "Verbs and descriptions", range: [3, 7] },
+  { title: "Saying more", range: [8, 13] },
+  { title: "Out in the world, and the exam", range: [14, 17] },
+];
+export function isStudyTrack(trackId: string | null | undefined): boolean {
+  return trackId === STUDY_TRACK_ID;
+}
+export function sectionsFor(trackId?: string | null): readonly Section[] {
+  return isStudyTrack(trackId) ? STUDY_SECTIONS : SECTIONS;
+}
+export function sectionIndex(unit: number, trackId?: string | null): number {
+  const sections = sectionsFor(trackId);
+  const index = sections.findIndex((s) => unit >= s.range[0] && unit <= s.range[1]);
+  return index === -1 ? sections.length - 1 : index;
+}
+/** The short line under a unit title: its episode, or what kind of unit it is. */
+export function unitLabel(unit: Pick<N5Course["units"][number], "kind" | "episode">, trackId?: string | null): string {
+  if (unit.episode) return `Episode ${unit.episode.number} · ${unit.episode.title}`;
+  if (isStudyTrack(trackId)) return unit.kind === "final" ? "Final · mock JLPT N5" : "Study unit";
+  return unit.kind === "final" ? "Season final" : "Checkpoint";
 }
 
 /** Learn and drill completion lives in this browser; the server owns watch, practice and speaking. */
