@@ -86,3 +86,24 @@ it("reconciles an unchanged selection when another tab has changed the server en
   await waitFor(() => expect(api.push).toHaveBeenCalledWith(`/app/n5/lessons/${lessonId}?script=romaji`));
   expect(serverScript).toBe("romaji");
 });
+
+it("hides unfinished attempts on lessons that are no longer in the course", async () => {
+  api.data = {
+    catalog: { tracks: [{ id: trackId, status: "unreviewed_preview", title: "JLPT N5" }] },
+    course: { availableLessons: [lessonId], units },
+    progress: {
+      enrolment: { trackId, script: "kana" },
+      attempts: [
+        { id: "old-anime-attempt", lessonId: "your-lie-in-april-u04", status: "active", script: "romaji", result: null },
+        { id: "kana-attempt", lessonId, status: "active", script: "kana", result: null },
+      ],
+      lessons: [],
+      nextLessonId: lessonId,
+    },
+  };
+  render(<CourseHub />);
+  await screen.findByRole("button", { name: "Continue: Unit 1" });
+  const resume = screen.getAllByRole("link", { name: /Resume unfinished/ });
+  expect(resume).toHaveLength(1);
+  expect(resume[0].getAttribute("href")).toBe("/app/n5/attempts/kana-attempt");
+});

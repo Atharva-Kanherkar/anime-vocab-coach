@@ -70,7 +70,8 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
   const nextId = progress.nextLessonId ?? course.units[0]?.lessonId;
   const next = course.units.find((u) => u.lessonId === nextId) ?? course.units[0];
   const [expandedSections, setExpandedSections] = useState<Set<number>>(() => new Set([sectionIndex(next?.number ?? 1)]));
-  const active = progress.attempts.filter((a) => a.status === "active").reverse();
+  // Attempts on lessons no longer in the course (the removed anime units) can't be resumed; hide them.
+  const active = progress.attempts.filter((a) => a.status === "active" && (!a.lessonId || unitIds.has(a.lessonId))).reverse();
   const speakingDone = lessons.filter((l) => l.speaking === "demonstrated").length;
   const minutes = course.units.reduce((sum, u) => sum + stepsFor(u.kind).reduce((m, s) => m + STEP_INFO[s].minutes, 0), 0);
   const words = 600;
