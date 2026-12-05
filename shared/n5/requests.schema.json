@@ -1,6 +1,6 @@
 {
   "apiVersion": 1,
-  "contentVersion": "course-1",
+  "contentVersion": "course-2",
   "requests": {
     "enrolment": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -9,7 +9,6 @@
         "trackId": {
           "type": "string",
           "enum": [
-            "your-lie-in-april-2014",
             "n5-study"
           ]
         },
@@ -41,30 +40,6 @@
         "lessonId": {
           "type": "string",
           "enum": [
-            "your-lie-in-april-u01",
-            "your-lie-in-april-u02",
-            "your-lie-in-april-u03",
-            "your-lie-in-april-u04",
-            "your-lie-in-april-u05",
-            "your-lie-in-april-u06",
-            "your-lie-in-april-u07",
-            "your-lie-in-april-u08",
-            "your-lie-in-april-u09",
-            "your-lie-in-april-u10",
-            "your-lie-in-april-u11",
-            "your-lie-in-april-u12",
-            "your-lie-in-april-u13",
-            "your-lie-in-april-u14",
-            "your-lie-in-april-u15",
-            "your-lie-in-april-u16",
-            "your-lie-in-april-u17",
-            "your-lie-in-april-u18",
-            "your-lie-in-april-u19",
-            "your-lie-in-april-u20",
-            "your-lie-in-april-u21",
-            "your-lie-in-april-u22",
-            "your-lie-in-april-u23",
-            "your-lie-in-april-u24",
             "n5-study-u01",
             "n5-study-u02",
             "n5-study-u03",
@@ -81,12 +56,29 @@
             "n5-study-u14",
             "n5-study-u15",
             "n5-study-u16",
-            "n5-study-u17"
+            "n5-study-u17",
+            "n5-study-u18",
+            "n5-study-u19",
+            "n5-study-u20",
+            "n5-study-u21",
+            "n5-study-u22",
+            "n5-study-u23",
+            "n5-study-u24",
+            "n5-study-u25",
+            "n5-study-u26",
+            "n5-study-u27",
+            "n5-study-u28",
+            "n5-study-u29",
+            "n5-study-u30",
+            "n5-study-u31",
+            "n5-study-u32",
+            "n5-study-u33",
+            "n5-study-u34"
           ]
         },
         "contentVersion": {
           "type": "string",
-          "const": "course-1"
+          "const": "course-2"
         },
         "script": {
           "type": "string",
@@ -109,58 +101,6 @@
       ],
       "additionalProperties": false
     },
-    "event": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "episodeId": {
-          "type": "string",
-          "enum": [
-            "your-lie-in-april-2014-s1-e01",
-            "your-lie-in-april-2014-s1-e02",
-            "your-lie-in-april-2014-s1-e03",
-            "your-lie-in-april-2014-s1-e04",
-            "your-lie-in-april-2014-s1-e05",
-            "your-lie-in-april-2014-s1-e06",
-            "your-lie-in-april-2014-s1-e07",
-            "your-lie-in-april-2014-s1-e08",
-            "your-lie-in-april-2014-s1-e09",
-            "your-lie-in-april-2014-s1-e10",
-            "your-lie-in-april-2014-s1-e11",
-            "your-lie-in-april-2014-s1-e12",
-            "your-lie-in-april-2014-s1-e13",
-            "your-lie-in-april-2014-s1-e14",
-            "your-lie-in-april-2014-s1-e15",
-            "your-lie-in-april-2014-s1-e16",
-            "your-lie-in-april-2014-s1-e17",
-            "your-lie-in-april-2014-s1-e18",
-            "your-lie-in-april-2014-s1-e19",
-            "your-lie-in-april-2014-s1-e20",
-            "your-lie-in-april-2014-s1-e21",
-            "your-lie-in-april-2014-s1-e22"
-          ]
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "watch_complete",
-            "practice_complete"
-          ]
-        },
-        "idempotencyKey": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100,
-          "pattern": "^[a-zA-Z0-9_-]+$"
-        }
-      },
-      "required": [
-        "episodeId",
-        "kind",
-        "idempotencyKey"
-      ],
-      "additionalProperties": false
-    },
     "heard": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -168,30 +108,6 @@
         "lessonId": {
           "type": "string",
           "enum": [
-            "your-lie-in-april-u01",
-            "your-lie-in-april-u02",
-            "your-lie-in-april-u03",
-            "your-lie-in-april-u04",
-            "your-lie-in-april-u05",
-            "your-lie-in-april-u06",
-            "your-lie-in-april-u07",
-            "your-lie-in-april-u08",
-            "your-lie-in-april-u09",
-            "your-lie-in-april-u10",
-            "your-lie-in-april-u11",
-            "your-lie-in-april-u12",
-            "your-lie-in-april-u13",
-            "your-lie-in-april-u14",
-            "your-lie-in-april-u15",
-            "your-lie-in-april-u16",
-            "your-lie-in-april-u17",
-            "your-lie-in-april-u18",
-            "your-lie-in-april-u19",
-            "your-lie-in-april-u20",
-            "your-lie-in-april-u21",
-            "your-lie-in-april-u22",
-            "your-lie-in-april-u23",
-            "your-lie-in-april-u24",
             "n5-study-u01",
             "n5-study-u02",
             "n5-study-u03",
@@ -208,7 +124,24 @@
             "n5-study-u14",
             "n5-study-u15",
             "n5-study-u16",
-            "n5-study-u17"
+            "n5-study-u17",
+            "n5-study-u18",
+            "n5-study-u19",
+            "n5-study-u20",
+            "n5-study-u21",
+            "n5-study-u22",
+            "n5-study-u23",
+            "n5-study-u24",
+            "n5-study-u25",
+            "n5-study-u26",
+            "n5-study-u27",
+            "n5-study-u28",
+            "n5-study-u29",
+            "n5-study-u30",
+            "n5-study-u31",
+            "n5-study-u32",
+            "n5-study-u33",
+            "n5-study-u34"
           ]
         },
         "wordIds": {
