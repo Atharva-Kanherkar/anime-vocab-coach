@@ -3,15 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { N5Attempt, N5Lesson, N5LessonProgress, N5Progress, N5Script, N5WatchLink } from "../../../../shared/n5/contracts";
-import { REGION_NAMES, guessRegion, splitByRegion } from "@/lib/n5/region";
-import { safeLink } from "@/lib/n5/core";
+import type { N5Attempt, N5Lesson, N5LessonProgress, N5Progress, N5Script } from "../../../../shared/n5/contracts";
 import { buildDrill, requeue, type DrillRound } from "@/lib/n5/drill";
 import { CourseFailure, courseRequest, Failure, Loading, newKey, useCourse } from "./common";
 import { PlayButton, playAudio } from "./audio";
 import { PlayerShell, StepBar } from "./player";
 import { CourseGuide, StepGuide } from "./guide";
-import { completedSteps, isStudyTrack, markLocalStep, readLocalSteps, sectionIndex, sectionsFor, stepsFor, type StepId } from "@/lib/n5/steps";
+import { SECTIONS, completedSteps, markLocalStep, readLocalSteps, sectionIndex, stepsFor, unitLabel, type StepId } from "@/lib/n5/steps";
 
 export function CourseLesson({ lessonId, ownerId, script }: { lessonId: string; ownerId: string; script?: N5Script }) {
   const load = useCallback(
@@ -30,7 +28,6 @@ export function CourseLesson({ lessonId, ownerId, script }: { lessonId: string; 
         active: attempts.flatMap((result) =>
           result.status === "fulfilled" && result.value.lessonId === lesson.id && result.value.contentVersion === lesson.contentVersion ? [result.value] : [],
         ),
-        watched: progress.observations.some((e) => e.episodeId === lesson.episodeId && e.kind === "watch_complete"),
         status: progress.lessons?.find((l) => l.lessonId === lesson.id) ?? null,
         completed: progress.attempts.filter((a) => a.status === "complete" && a.lessonId === lesson.id).reverse(),
       };
@@ -47,43 +44,39 @@ export function CourseLesson({ lessonId, ownerId, script }: { lessonId: string; 
     );
   if (!state.data) return <Loading variant="lesson" label="Opening your lesson…" />;
   // Keyed: moving to another lesson keeps the old data on screen until the new
-  // loads, and step, watched and heard state must not carry across.
+  // loads, and step state must not carry across.
   return <LessonContent key={state.data.lesson.id} ownerId={ownerId} {...state.data} />;
 }
 
-type Step = "learn" | "drill" | "watch" | "practice" | "speak";
+type Step = StepId;
 const STEPS: { id: Step; label: string }[] = [
   { id: "learn", label: "Learn" },
   { id: "drill", label: "Drill" },
-  { id: "watch", label: "Watch" },
   { id: "practice", label: "Practice" },
   { id: "speak", label: "Speak" },
 ];
 
 function LessonContent({
   lesson,
-  watched: initialWatched,
   ownerId,
   active,
   status,
   completed,
 }: {
   lesson: N5Lesson;
-  watched: boolean;
   ownerId: string;
   active: N5Attempt[];
   status: N5LessonProgress | null;
   completed: N5Progress["attempts"];
 }) {
   const router = useRouter();
-  const [watched, setWatched] = useState(initialWatched);
   const [local, setLocal] = useState<StepId[]>(() => readLocalSteps(ownerId, lesson.id));
   const [guide, setGuide] = useState(false);
   const steps = stepsFor(lesson.kind);
   const [step, setStep] = useState<Step>(() => {
     const hash = typeof location === "undefined" ? "" : location.hash.slice(1);
     if (steps.includes(hash as Step)) return hash as Step;
-    return initialWatched || status?.status === "passed" || active.length ? "practice" : "learn";
+    return status?.status === "passed" || active.length ? "practice" : "learn";
   });
   function go(next: Step) {
     if (next === "speak") return router.push(`/app/n5/speak/${lesson.id}`);
@@ -95,12 +88,12 @@ function LessonContent({
     markLocalStep(ownerId, lesson.id, s);
     setLocal((all) => (all.includes(s) ? all : [...all, s]));
   }
-  const doneSet = completedSteps(lesson.kind, status ? { ...status, watched: watched || status.watched } : { lessonId: lesson.id, status: "not_started", bestPercent: null, watched, speaking: "not_started", heard: [] }, local);
+  const doneSet = completedSteps(lesson.kind, status ?? undefined, local);
   const position = steps.indexOf(step);
-  const sectionNumber = sectionIndex(lesson.unit, lesson.trackId);
-  const section = sectionsFor(lesson.trackId)[sectionNumber];
-  const study = isStudyTrack(lesson.trackId);
-  const ja = lesson.script === "kana" ? "ja" : undefined;
+  const sectionNumber = sectionIndex(lesson.unit);
+  const section = SECTIONS[sectionNumber];
+  // Kana units always show kana, whatever the display setting.
+  const ja = lesson.script === "kana" || lesson.kind === "kana" ? "ja" : undefined;
   return (
     <PlayerShell ownerId={ownerId} lessonId={lesson.id} step={step} localDone={local} onStep={go}>
       <header className="n5-unit-head">
@@ -108,7 +101,7 @@ function LessonContent({
           <Link href="/app/n5">Course home</Link> <span aria-hidden>›</span> Section {sectionNumber + 1}: {section.title} <span aria-hidden>›</span> Unit {lesson.unit}
         </nav>
         <p className="n5-eyebrow">
-          Unit {lesson.unit} · {lesson.episode ? `Your Lie in April, episode ${lesson.episode.number}: ${lesson.episode.title}` : study ? (lesson.kind === "final" ? "N5 Study final" : "N5 Study") : lesson.kind === "final" ? "Season final" : "Study unit"} · {lesson.script}
+          Unit {lesson.unit} · {unitLabel(lesson)} · {lesson.script}
         </p>
         <h1>{lesson.title}</h1>
         <p className="n5-lead">{lesson.canDo}</p>
@@ -162,12 +155,11 @@ function LessonContent({
             lesson={lesson}
             onDone={() => {
               complete("drill");
-              go(lesson.episode && !watched ? "watch" : "practice");
+              go("practice");
             }}
           />
         )}
-        {step === "watch" && <Watch lesson={lesson} watched={watched} heard={status?.heard ?? []} onWatched={() => setWatched(true)} ownerId={ownerId} onNext={() => go("practice")} />}
-        {step === "practice" && <Practice lesson={lesson} ownerId={ownerId} active={active} completed={completed} watched={watched} onWatch={() => go("watch")} />}
+        {step === "practice" && <Practice lesson={lesson} ownerId={ownerId} active={active} completed={completed} />}
         {step === "speak" && <SpeakIntro lesson={lesson} status={status} />}
       </div>
       <StepBar lessonId={lesson.id} steps={steps} step={step} onStep={go} previousLessonId={lesson.previousLessonId} nextLessonId={lesson.nextLessonId} />
@@ -339,33 +331,35 @@ function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: 
           </ul>
         </section>
       ))}
+      {lesson.dialogue.length > 0 && (
       <section className="n5-panel">
-        <div className="n5-row">
-          <h2>Model conversation</h2>
-          <span className="n5-actions">
-            <button type="button" onClick={playAll}>
-              <Icon name="play" size={12} /> Play all
-            </button>
-            <button type="button" aria-pressed={english} onClick={() => setEnglish((v) => !v)}>
-              {english ? "Hide English" : "Show English"}
-            </button>
-          </span>
-        </div>
-        <ol className="n5-dialogue">
-          {lesson.dialogue.map((line) => (
-            <li key={line.audio} data-speaker={line.speaker}>
-              <PlayButton path={`/audio/${line.audio}`} label={line.text} kana={kana ? line.text : undefined} compact slow={false} />
-              <span>
-                <strong data-owned-japanese lang={ja}>
-                  {line.text}
-                </strong>
-                {english && <small>{line.english}</small>}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="n5-muted">{lesson.episode ? "Original practice sentences written for this course, not lines from the show." : "Original practice sentences written for this course."}</p>
-      </section>
+          <div className="n5-row">
+            <h2>Model conversation</h2>
+            <span className="n5-actions">
+              <button type="button" onClick={playAll}>
+                <Icon name="play" size={12} /> Play all
+              </button>
+              <button type="button" aria-pressed={english} onClick={() => setEnglish((v) => !v)}>
+                {english ? "Hide English" : "Show English"}
+              </button>
+            </span>
+          </div>
+          <ol className="n5-dialogue">
+            {lesson.dialogue.map((line) => (
+              <li key={line.audio} data-speaker={line.speaker}>
+                <PlayButton path={`/audio/${line.audio}`} label={line.text} kana={kana ? line.text : undefined} compact slow={false} />
+                <span>
+                  <strong data-owned-japanese lang={ja}>
+                    {line.text}
+                  </strong>
+                  {english && <small>{line.english}</small>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="n5-muted">Original practice sentences written for this course.</p>
+        </section>
+      )}
       <div className="n5-actions n5-end">
         <button type="button" className="n5-primary n5-big" onClick={onDone}>
           I&apos;ve studied these, start the drill <Icon name="arrow-right" />
@@ -489,214 +483,16 @@ export function KeyChoices({ count, disabled, onPick }: { count: number; disable
   return null;
 }
 
-const ACCESS_LABEL: Record<N5WatchLink["access"], string> = { subscription: "Subscription", free_with_ads: "Free with ads", purchase: "Buy or rent" };
-
-/** Every official service, the learner's likely region first. Nothing is hidden by region. */
-function WhereToWatch({ lesson }: { lesson: N5Lesson }) {
-  const [region] = useState(() => {
-    try {
-      return guessRegion(Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages ?? []);
-    } catch {
-      return null;
-    }
-  });
-  const links = lesson.watchLinks.flatMap((l) => {
-    const href = safeLink(l.url, "watch");
-    return href ? [{ ...l, href }] : [];
-  });
-  if (!links.length) return null;
-  const { local, other } = splitByRegion(links, region);
-  const row = (l: (typeof links)[number]) => (
-    <li key={l.provider + l.href}>
-      <a href={l.href} target="_blank" rel="noopener noreferrer" className="n5-watch-link">
-        <span className="n5-watch-name">
-          <strong>{l.provider}</strong>
-          <small>
-            {ACCESS_LABEL[l.access]} · {l.regions.join(", ")}
-            {l.note ? ` · ${l.note}` : ""}
-          </small>
-        </span>
-        <span className="n5-watch-go">
-          {l.scope === "episode" ? `Episode ${lesson.episode?.number}` : "Series page"}
-          <Icon name="arrow-right" size={14} />
-        </span>
-      </a>
-    </li>
-  );
-  const checked = links[0]?.checkedAt ? new Date(`${links[0].checkedAt}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null;
-  return (
-    <div className="n5-where">
-      {local.length > 0 && (
-        <>
-          <h3>Watch in {REGION_NAMES[region!] ?? region}</h3>
-          <ul className="n5-watch-list">{local.map(row)}</ul>
-        </>
-      )}
-      {other.length > 0 && (
-        <details className="n5-watch-more" open={local.length === 0}>
-          <summary>{local.length ? `Other regions (${other.length})` : "Where to watch"}</summary>
-          <ul className="n5-watch-list">{other.map(row)}</ul>
-        </details>
-      )}
-      <p className="n5-muted">
-        Official services only, checked {checked}. Availability changes by country, and each service needs its own subscription. AnimeVocab isn&apos;t affiliated with them and doesn&apos;t track your playback.
-      </p>
-    </div>
-  );
-}
-
-/**
- * Lesson words Listening Mode has heard, live from the account. The extension
- * records them while the episode plays in another tab, so look again whenever
- * the learner comes back to this one.
- */
-function useHeard(lesson: N5Lesson, initial: string[], onWatched: () => void): string[] {
-  const [heard, setHeard] = useState(initial);
-  const watched = useRef(onWatched);
-  useEffect(() => {
-    watched.current = onWatched;
-  });
-  useEffect(() => {
-    let alive = true;
-    async function refresh() {
-      if (document.visibilityState !== "visible") return;
-      try {
-        const progress = await courseRequest<N5Progress>("/me/progress");
-        if (!alive) return;
-        const mine = progress.lessons.find((l) => l.lessonId === lesson.id);
-        if (mine) setHeard(mine.heard ?? []);
-        if (mine?.watched) watched.current();
-      } catch {
-        /* keep what we have; the next visit retries */
-      }
-    }
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      alive = false;
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
-    };
-  }, [lesson.id]);
-  return heard;
-}
-
-function ListenAlong({ lesson, heard }: { lesson: N5Lesson; heard: string[] }) {
-  const ja = lesson.script === "kana" ? "ja" : undefined;
-  const count = lesson.vocabulary.filter((v) => heard.includes(v.id)).length;
-  return (
-    <div className="n5-listen">
-      <h3>Listen along with AnimeVocab</h3>
-      <ol>
-        <li>Open the episode above.</li>
-        <li>
-          Click the AnimeVocab icon in Chrome and press <strong>Start Listening</strong>.
-        </li>
-        <li>This unit&apos;s words light up as they&apos;re spoken. Ask the copilot about any line; it answers at your level, in {lesson.script}.</li>
-      </ol>
-      <p className="n5-eyebrow">
-        Heard in the episode · {count} / {lesson.vocabulary.length}
-      </p>
-      <ul className="n5-heard" aria-label="Unit words heard while listening">
-        {lesson.vocabulary.map((v) => (
-          <li key={v.id} data-heard={heard.includes(v.id) ? "" : undefined} title={v.meaning}>
-            <span lang={ja}>{v.reading}</span>
-            {heard.includes(v.id) && <span className="n5-visually-hidden"> (heard)</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Watch({ lesson, watched, heard: initialHeard, onWatched, ownerId, onNext }: { lesson: N5Lesson; watched: boolean; heard: string[]; onWatched: () => void; ownerId: string; onNext: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const heard = useHeard(lesson, initialHeard, onWatched);
-  const source = lesson.summarySource ? safeLink(lesson.summarySource, "source") : null;
-  async function markWatched() {
-    if (!lesson.episodeId || busy) return;
-    setBusy(true);
-    setError(null);
-    const storageKey = `avc:n5:op:${ownerId}:${lesson.id}:${lesson.contentVersion}:watch`;
-    let key = newKey();
-    try {
-      const stored = sessionStorage.getItem(storageKey);
-      if (stored && /^[a-zA-Z0-9_-]{1,100}$/.test(stored)) key = stored;
-      else sessionStorage.setItem(storageKey, key);
-    } catch {
-      /* optional storage */
-    }
-    try {
-      await courseRequest("/events", { episodeId: lesson.episodeId, kind: "watch_complete", idempotencyKey: key });
-      onWatched();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (!lesson.episode)
-    return (
-      <section className="n5-panel">
-        <h2>No episode for this unit</h2>
-        <p>{lesson.hook}</p>
-        <button type="button" className="n5-primary" onClick={onNext}>
-          Go to practice <Icon name="arrow-right" />
-        </button>
-      </section>
-    );
-  return (
-    <section className="n5-panel n5-watch">
-      <p className="n5-eyebrow">Episode {lesson.episode.number}</p>
-      <h2>{lesson.episode.title}</h2>
-      <p className="n5-callout">
-        <strong>While you watch:</strong> {lesson.hook}
-      </p>
-      <WhereToWatch lesson={lesson} />
-      <ListenAlong lesson={lesson} heard={heard} />
-      {!watched && (
-        <div className="n5-actions">
-          <button className="n5-primary" disabled={busy} onClick={markWatched}>
-            {busy ? "Saving…" : `I watched episode ${lesson.episode.number}`}
-          </button>
-        </div>
-      )}
-      {Boolean(error) && <Failure error={error} />}
-      {watched && lesson.summary && (
-        <div className="n5-recap">
-          <p className="n5-eyebrow">Episode recap</p>
-          <p>{lesson.summary}</p>
-          {source && (
-            <a href={source} target="_blank" rel="noopener noreferrer">
-              Official episode page ↗
-            </a>
-          )}
-          <div className="n5-actions">
-            <button type="button" className="n5-primary" onClick={onNext}>
-              Practise this unit <Icon name="arrow-right" />
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
 function Practice({
   lesson,
   ownerId,
   active,
   completed,
-  watched,
-  onWatch,
 }: {
   lesson: N5Lesson;
   ownerId: string;
   active: N5Attempt[];
   completed: N5Progress["attempts"];
-  watched: boolean;
-  onWatch: () => void;
 }) {
   const router = useRouter();
   const lock = useRef(false);
@@ -754,20 +550,14 @@ function Practice({
   return (
     <section className="n5-panel">
       <p className="n5-eyebrow">Practice</p>
-      <h2>
-        {objective} questions and {typed} short {lesson.script === "romaji" ? "romaji" : "kana"} answers
-      </h2>
+      <h2>{typed ? `${objective} questions and ${typed} short ${lesson.script === "romaji" ? "romaji" : "kana"} answers` : `${objective} questions`}</h2>
       <p>
-        Vocabulary, grammar, reading and listening, graded on the server. Score 80% to pass the unit. Typed answers get AI feedback after you finish.
+        {lesson.kind === "kana"
+          ? "Reading and listening questions on this unit's kana, graded on the server. Score 80% to pass the unit."
+          : "Graded on the server. Score 80% to pass the unit. Typed answers get AI feedback after you finish."}
       </p>
-      {lesson.episode && !watched && (
-        <p className="n5-callout">
-          Haven&apos;t watched episode {lesson.episode.number} yet? You can practise first, or{" "}
-          <button type="button" className="n5-link" onClick={onWatch}>
-            watch it now
-          </button>
-          .
-        </p>
+      {typed > 0 && lesson.script === "kana" && (
+        <p className="n5-muted">Typed answers are in kana: turn on a Japanese keyboard (on a Mac, the Japanese Romaji input) and type the romaji; it turns into kana as you go.</p>
       )}
       {active.length > 0 && (
         <div aria-label="Unfinished practice" className="n5-stack">

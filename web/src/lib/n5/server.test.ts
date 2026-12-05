@@ -141,7 +141,7 @@ describe("authenticated N5 gateway", () => {
       { Origin: "" },
       { "Sec-Fetch-Site": "cross-site" },
     ] as Record<string, string>[])
-      expect((await request("events", "POST", "{}", headers)).status).toBe(403);
+      expect((await request("enrolments", "POST", "{}", headers)).status).toBe(403);
     expect(
       (
         await request("catalog", "GET", undefined, {
@@ -153,7 +153,7 @@ describe("authenticated N5 gateway", () => {
   });
   it("uses the browser Host when Next normalizes a local URL and ignores forwarded-host spoofing", async () => {
     const make = (origin: string) =>
-      new Request("http://localhost:4000/api/n5/events", {
+      new Request("http://localhost:4000/api/n5/enrolments", {
         method: "POST",
         headers: {
           Host: "127.0.0.1:4000",
@@ -164,9 +164,9 @@ describe("authenticated N5 gateway", () => {
         body: "{}",
       });
     expect(
-      (await gateway(make("http://127.0.0.1:4000"), ["events"])).status,
+      (await gateway(make("http://127.0.0.1:4000"), ["enrolments"])).status,
     ).toBe(200);
-    expect((await gateway(make("http://evil.test"), ["events"])).status).toBe(
+    expect((await gateway(make("http://evil.test"), ["enrolments"])).status).toBe(
       403,
     );
   });
@@ -179,16 +179,16 @@ describe("authenticated N5 gateway", () => {
     ])
       expect((await request(path, method)).status).toBe(404);
     expect(
-      (await request("events", "POST", "{}", { "Content-Type": "text/plain" }))
+      (await request("enrolments", "POST", "{}", { "Content-Type": "text/plain" }))
         .status,
     ).toBe(415);
-    expect((await request("events", "POST", "x".repeat(16385))).status).toBe(
+    expect((await request("enrolments", "POST", "x".repeat(16385))).status).toBe(
       413,
     );
     const id = "11111111-1111-4111-8111-111111111111";
     expect((await request(`attempts/${id}`, "DELETE", "{}")).status).toBe(400);
     expect(upstream).not.toHaveBeenCalled();
-    expect((await request("events", "POST", "x".repeat(16384))).status).toBe(
+    expect((await request("enrolments", "POST", "x".repeat(16384))).status).toBe(
       200,
     );
     expect((await request(`attempts/${id}`, "DELETE", "")).status).toBe(200);

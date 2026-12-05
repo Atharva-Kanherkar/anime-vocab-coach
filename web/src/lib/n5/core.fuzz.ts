@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import fc from "fast-check";
-import { draftKey, gatewayRoute, restoreDraft, safeLink } from "./core";
+import { draftKey, gatewayRoute, restoreDraft } from "./core";
 import type { N5Attempt, N5Question } from "../../../../shared/n5/contracts";
 const attempt: N5Attempt = { id: "11111111-1111-4111-8111-111111111111", courseId: "course", lessonId: "lesson", contentVersion: "v1", script: "romaji", revision: 0, status: "active", answers: [], result: null };
 const questions: N5Question[] = [{ id: "write", kind: "production", skill: "writing", objectiveId: "one", prompt: "Write" }];
@@ -29,10 +29,8 @@ it("untrusted route/query text cannot become an upstream URL or cross the gatewa
     expect(gatewayRoute(["..", ...parts], method, new URLSearchParams())).toBeNull();
   }), options);
 });
-it("provider links remain HTTPS and storage scope keys do not collide across owners", () => {
+it("storage scope keys do not collide across owners", () => {
   fc.assert(fc.property(fc.string({ maxLength: 200 }), fc.string({ maxLength: 200 }), (owner, id) => {
-    const url = safeLink(owner, "watch");
-    if (url) { const u = new URL(url); expect(u.origin).toBe("https://www.crunchyroll.com"); expect(u.pathname.startsWith("/series/")).toBe(true); }
     expect(draftKey(owner + ":", id)).not.toBe(draftKey(owner, ":" + id));
   }), options);
 });

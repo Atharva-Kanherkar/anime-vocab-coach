@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import { Icon } from "./icons";
 import Link from "next/link";
 import type { N5Catalog, N5Course, N5Progress } from "../../../../shared/n5/contracts";
-import { STEP_INFO, completedSteps, readLocalSteps, sectionIndex, sectionsFor, stepsFor, unitLabel, type StepId } from "@/lib/n5/steps";
+import { SECTIONS, STEP_INFO, completedSteps, readLocalSteps, sectionIndex, stepsFor, unitLabel, type StepId } from "@/lib/n5/steps";
 import { courseRequest, useCourse } from "./common";
 
 /**
@@ -87,7 +87,7 @@ function CourseSidebar({ overview, ownerId, lessonId, step, localDone, onStep }:
   const { course, progress } = overview;
   const byLesson = new Map((progress.lessons ?? []).map((l) => [l.lessonId, l]));
   const current = course.units.find((u) => u.lessonId === lessonId);
-  const [open, setOpen] = useState<Set<number>>(() => new Set([sectionIndex(current?.number ?? 1, course.trackId)]));
+  const [open, setOpen] = useState<Set<number>>(() => new Set([sectionIndex(current?.number ?? 1)]));
   const unitIds = new Set(course.units.map((u) => u.lessonId));
   // Progress covers every track; count only this course's units.
   const passed = (progress.lessons ?? []).filter((l) => unitIds.has(l.lessonId) && l.status === "passed").length;
@@ -103,7 +103,7 @@ function CourseSidebar({ overview, ownerId, lessonId, step, localDone, onStep }:
           <span style={{ width: `${percent}%` }} />
         </span>
       </div>
-      {sectionsFor(course.trackId).map((section, index) => {
+      {SECTIONS.map((section, index) => {
         const units = course.units.filter((u) => u.number >= section.range[0] && u.number <= section.range[1]);
         const sectionPassed = units.filter((u) => byLesson.get(u.lessonId)?.status === "passed").length;
         const expanded = open.has(index);
@@ -148,7 +148,7 @@ function CourseSidebar({ overview, ownerId, lessonId, step, localDone, onStep }:
                         <span>
                           {u.number}. {u.title}
                           <small>
-                            {u.episode ? `Episode ${u.episode.number}` : unitLabel(u, course.trackId)} · {done.size}/{steps.length} steps
+                            {unitLabel(u)} · {done.size}/{steps.length} steps
                           </small>
                         </span>
                       </Link>

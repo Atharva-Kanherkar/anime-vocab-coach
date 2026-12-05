@@ -42,7 +42,7 @@ it("opens once, asks for a script before moving on, and ends by starting the uni
   expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByRole("radio", { name: /Kana/ }));
   next();
-  expect(screen.getByRole("heading", { name: "Every unit has five steps" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Every unit has up to four steps" })).toBeTruthy();
   expect(screen.getByText(STEP_GUIDE.learn.why)).toBeTruthy();
   next();
   next();
@@ -57,8 +57,8 @@ it("opens once, asks for a script before moving on, and ends by starting the uni
 });
 it("Escape or Skip closes it for good, and the page dots jump between pages", () => {
   const { container, unmount } = render(<Hub onStart={() => {}} />);
-  fireEvent.click(screen.getByRole("button", { name: "Watching, page 4" }));
-  expect(screen.getByRole("heading", { name: "Watching the episodes" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Kana first, page 4" }));
+  expect(screen.getByRole("heading", { name: "Hiragana first, then everything else" })).toBeTruthy();
   fireEvent(container.querySelector("dialog")!, new Event("cancel", { cancelable: true }));
   expect(container.querySelector("dialog")?.open).toBe(false);
   expect(guideSeen()).toBe(true);
@@ -80,7 +80,7 @@ it("as a reference from a lesson, it explains scripts without a picker and ends 
   expect(onClose).toHaveBeenCalledOnce();
 });
 it("tells you what to do on each step", () => {
-  render(<StepGuide step="drill" position={2} total={5} />);
-  expect(screen.getByText(/Step 2 of 5: Drill/)).toBeTruthy();
+  render(<StepGuide step="drill" position={2} total={4} />);
+  expect(screen.getByText(/Step 2 of 4: Drill/)).toBeTruthy();
   expect(screen.getByText(STEP_GUIDE.drill.todo)).toBeTruthy();
 });

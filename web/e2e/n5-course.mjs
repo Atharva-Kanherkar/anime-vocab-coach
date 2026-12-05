@@ -129,10 +129,12 @@ async function stop() {
   await done;
   clearTimeout(timeout);
 }
-const LESSON = "your-lie-in-april-u01";
+// Unit 1 is hiragana (choices only); unit 9, the first grammar unit, has typed answers and speaking.
+const LESSON = "n5-study-u09";
 const lessonPath = `/app/n5/lessons/${LESSON}`;
 const lessonReady = (page) => page.getByRole("navigation", { name: "Lesson steps" }).waitFor();
-const practiceReady = (page) => page.getByText(/Unit 1 practice/).waitFor();
+const practiceReady = (page) => page.getByText(/Unit 9 practice/).waitFor();
+const toPractice = (page) => page.getByRole("navigation", { name: "Lesson steps" }).getByRole("button", { name: /Practice/ }).click();
 const resultsReady = async (page) => {
   await page.waitForURL("**/results/*");
   await page.getByRole("heading", { name: /Unit passed\.|Good practice/ }).waitFor();
@@ -140,7 +142,7 @@ const resultsReady = async (page) => {
 const goQuestion = (page, n) => page.getByRole("button", { name: new RegExp(`^Question ${n}(,|$)`) }).click();
 // The review screen saves any unsaved answers, like the old explicit save.
 const save = (page) => page.locator(".n5-qnav button").last().click();
-const W1 = 9;
+const W1 = 13;
 async function fill(page, script) {
   const answers = correctAnswers(script);
   const lesson = await page.evaluate(async (id) => (await fetch(`/api/n5/lessons/${id}`)).json(), LESSON);
@@ -177,7 +179,7 @@ try {
   const diagnostic = await probe.post(base + "/api/n5/enrolments", {
     headers: { Origin: base },
     data: {
-      trackId: "your-lie-in-april-2014",
+      trackId: "n5-study",
       script: "romaji",
       idempotencyKey: "gateway-preflight",
     },
@@ -189,7 +191,7 @@ try {
     "-H",
     "Authorization: Bearer attacker",
   ]);
-  await curlProbe("/api/n5/events", 403, [
+  await curlProbe("/api/n5/enrolments", 403, [
     "-X",
     "POST",
     "-H",
@@ -222,7 +224,7 @@ try {
   await scriptPage.goto(base + "/app/n5");
   await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).waitFor();
   // Another authenticated tab changes the enrolment behind the open hub.
-  await app.request("/enrolments", { token, body: { trackId: "your-lie-in-april-2014", script: "kana", idempotencyKey: "other-tab-enrolment" } });
+  await app.request("/enrolments", { token, body: { trackId: "n5-study", script: "kana", idempotencyKey: "other-tab-enrolment" } });
   await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).click();
   await lessonReady(scriptPage);
   assert.equal(new URL(scriptPage.url()).searchParams.get("script"), "romaji");
@@ -241,10 +243,7 @@ try {
   await lessonReady(scriptPage);
   assert.match(await scriptPage.locator(".n5-unit-head .n5-eyebrow").innerText(), /romaji/i);
   assert.equal((await (await app.request("/me/progress", { token })).json()).enrolment.script, "romaji");
-  await scriptPage.getByRole("navigation", { name: "Lesson steps" }).getByRole("button", { name: /Watch/ }).click();
-  await scriptPage.getByRole("button", { name: "I watched episode 1" }).click();
-  await scriptPage.getByText("Episode recap", { exact: true }).waitFor();
-  await scriptPage.getByRole("button", { name: /Practise this unit/ }).click();
+  await toPractice(scriptPage);
   let lostStart;
   await scriptPage.route("**/api/n5/attempts", async (route) => {
     const response = await route.fetch();
@@ -265,9 +264,9 @@ try {
   const kanaId = new URL(scriptPage.url()).pathname.split("/").pop();
   assert.notEqual(kanaId, lostStart.id);
   assert.equal((await (await app.request(`/attempts/${kanaId}`, { token })).json()).script, "kana");
-  await scriptPage.goto(base + lessonPath + "?script=kana");
+  await scriptPage.goto(base + "/app/n5/lessons/n5-study-u01?script=kana");
   await scriptPage.getByRole("button", { name: "Start another practice" }).waitFor();
-  await app.request("/enrolments", { token, body: { trackId: "your-lie-in-april-2014", script: "romaji", idempotencyKey: "other-tab-before-start" } });
+  await app.request("/enrolments", { token, body: { trackId: "n5-study", script: "romaji", idempotencyKey: "other-tab-before-start" } });
   await scriptPage.getByRole("button", { name: "Start another practice" }).click();
   await scriptPage.getByRole("alert").filter({ hasText: "script changed" }).waitFor();
   assert.equal((await app.db.prepare("SELECT COUNT(*) AS n FROM n5_attempts").first()).n, 2);
@@ -308,12 +307,10 @@ try {
     });
     await page.goto(base + "/app/n5");
     await page
-      .getByRole("heading", { name: "Japanese for Beginners: JLPT N5 with Your Lie in April", level: 1 })
+      .getByRole("heading", { name: "Japanese for Beginners: JLPT N5", level: 1 })
       .waitFor();
-    assert.match(
-      await page.locator(".n5-about").innerText(),
-      /More anime tracks are planned: SPY x FAMILY, BOCCHI THE ROCK!, Laid-Back Camp, Haikyu!!, Fruits Basket\./,
-    );
+    assert.match(await page.locator(".n5-about").innerText(), /Units 1 to 8 teach hiragana and katakana/);
+    assert.doesNotMatch(await page.locator("body").innerText(), /Your Lie in April|episode/i);
     // First visit opens the course guide once.
     const guide = page.locator("dialog.n5-guide");
     await guide.getByRole("heading", { name: "Welcome to your Japanese course" }).waitFor();
@@ -343,11 +340,10 @@ try {
       await page.getByRole("button", { name: "Start Unit 1" }).click();
     }
     await lessonReady(page);
-    await page.getByText("Step 1 of 5: Learn").waitFor();
-    assert.equal(
-      await page.getByText("Episode recap", { exact: true }).count(),
-      0,
-    );
+    // Unit 1 is hiragana: three steps, and kana on the cards whatever the display setting.
+    await page.getByText("Step 1 of 3: Learn").waitFor();
+    assert.equal((await page.locator(".n5-flashcard-face strong").innerText()).trim(), "あ");
+    await page.locator(".n5-notes").first().waitFor();
     // Learn: real audio through the gateway, flashcard flip.
     const firstWord = (await page.locator(".n5-flashcard-face strong").innerText()).trim();
     const audio = page.waitForResponse((r) => r.url().includes("/api/n5/audio/"));
@@ -364,27 +360,10 @@ try {
     await page.locator(".n5-feedback").waitFor();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     check(`${script} learn audio and instant drill feedback`);
-    await page.getByRole("navigation", { name: "Lesson steps" }).getByRole("button", { name: /Watch/ }).click();
-    assert.equal(
-      await page.locator(".n5-watch-link", { hasText: "Netflix" }).getAttribute("href"),
-      "https://www.netflix.com/title/80041089",
-    );
-    assert.equal(
-      await page.locator(".n5-watch-link", { hasText: "U-NEXT" }).getAttribute("href"),
-      "https://video.unext.jp/episode/SID0012508/ED00071632",
-    );
-    assert.equal(await page.locator(".n5-watch-link").count(), 11);
-    // Listening Mode saves heard lesson words to the account; the step shows them on return.
-    const listen = page.locator(".n5-listen");
-    await listen.getByText("Start Listening").waitFor();
-    await app.request("/heard", { token, body: { lessonId: "your-lie-in-april-u01", wordIds: ["tomodachi"] } });
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await listen.locator("li[data-heard]", { hasText: script === "kana" ? "ともだち" : "tomodachi" }).waitFor();
-    await page.screenshot({ path: `${artifacts}/watch-${script}.png`, fullPage: true });
-    check(`${script} watch step shows the words Listening heard`);
-    await page.getByRole("button", { name: "I watched episode 1" }).click();
-    await page.getByText("Episode recap", { exact: true }).waitFor();
-    await page.getByRole("button", { name: /Practise this unit/ }).click();
+    // Practice with typed answers happens on unit 9.
+    await page.goto(base + lessonPath);
+    await lessonReady(page);
+    await toPractice(page);
     await page.getByRole("button", { name: "Begin practice" }).click();
     await practiceReady(page);
     const id = new URL(page.url()).pathname.split("/").pop();
@@ -423,6 +402,7 @@ try {
     await page.goto(base + "/app/n5");
     await page.getByRole("button", { name: "Continue: Unit 1" }).click();
     await lessonReady(page);
+    await page.goto(base + lessonPath);
     await page
       .getByRole("link", { name: `Resume unfinished ${script} practice` })
       .click();
@@ -642,12 +622,12 @@ try {
         .click();
     }
     await resultsReady(page);
-    assert.match(await page.locator(".n5-score").innerText(), /8\s*\/\s*8/);
+    assert.match(await page.locator(".n5-score").innerText(), /12\s*\/\s*12/);
     assert.match(await page.locator("body").innerText(), /Not covered in this course/);
     // Writing feedback: reference matches need no model; kana's changed answer gets mock AI feedback.
     await page.getByText("This matches a model answer.", { exact: false }).first().waitFor();
     if (script === "kana") await page.locator('.n5-chip[data-verdict="close"]').waitFor();
-    assert.equal(await page.locator(".n5-review li[data-correct]").count(), 8);
+    assert.equal(await page.locator(".n5-review li[data-correct]").count(), 12);
     check(`${script} results show answer review and writing feedback`);
     const result = await (
       await app.request(`/attempts/${id}`, { token })
@@ -660,7 +640,7 @@ try {
           .prepare("SELECT COUNT(*) AS n FROM n5_review_events")
           .first()
       ).n,
-      8,
+      12,
     );
     await page.reload();
     await resultsReady(page);
@@ -680,7 +660,7 @@ try {
           token,
           body: {
             lessonId: LESSON,
-            contentVersion: "course-1",
+            contentVersion: "course-2",
             idempotencyKey: "stale-browser",
           },
         })
@@ -742,7 +722,7 @@ try {
         token,
         body: {
           lessonId: LESSON,
-          contentVersion: "course-1",
+          contentVersion: "course-2",
           idempotencyKey: `auth-recovery-${script}`,
         },
       })
@@ -800,7 +780,7 @@ try {
     assert.ok(script === "romaji" ? !/[ぁ-ヿ一-龯]/u.test(chat) : !/[A-Za-z一-龯]/u.test(chat), `mixed chat: ${chat}`);
     await page.getByRole("button", { name: "End call" }).click();
     await page.getByText("Typed practice complete").waitFor();
-    assert.equal((await (await app.request("/me/progress", { token })).json()).lessons[0].speaking, "practice_only");
+    assert.equal((await (await app.request("/me/progress", { token })).json()).lessons.find((l) => l.lessonId === LESSON).speaking, "practice_only");
     await page.screenshot({ path: `${artifacts}/speak-${script}.png`, fullPage: true });
     check(`${script} speaking practice with mic denial, typed fallback and rubric`);
     assert.deepEqual(errors, []);

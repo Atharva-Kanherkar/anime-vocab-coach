@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { N5Enrolment, N5LessonProgress, N5Script } from "../../../../shared/n5/contracts";
-import { STEP_INFO, STUDY_TRACK_ID, completedSteps, isStudyTrack, readLocalSteps, sectionIndex, sectionsFor, stepsFor, unitLabel, type StepId } from "@/lib/n5/steps";
+import { SECTIONS, STEP_INFO, completedSteps, readLocalSteps, sectionIndex, stepsFor, unitLabel, type StepId } from "@/lib/n5/steps";
 import { courseRequest, Failure, Loading, newKey, useCourse } from "./common";
 import { loadOverview, type Overview } from "./player";
 import { CourseGuide, guideSeen } from "./guide";
@@ -29,40 +29,23 @@ const STATUS_LABEL: Record<N5LessonProgress["status"], string> = {
   passed: "Passed",
 };
 const OUTCOMES = [
-  "Introduce yourself and ask who people are",
-  "Talk about family, belongings and where things are",
-  "Tell the time, describe routines and what you did",
-  "Shop, order and ask prices",
-  "Describe people and say what you like",
-  "Invite, make plans, ask favours and permission",
-  "Follow casual anime speech and answer politely",
-  "Give reasons, compare, and handle new situations",
-];
-const INCLUDES = [
-  ["headphones", "Audio for every word and sentence"],
-  ["chat", "AI speaking partner in every unit"],
-  ["pencil", "AI feedback on your written answers"],
-  ["film", "Recaps for all 22 episodes"],
-  ["type", "Romaji or kana, never mixed"],
-] as const satisfies readonly (readonly [IconName, string])[];
-const STUDY_OUTCOMES = [
-  "Make polite sentences, say whose things are and point at things",
+  "Read and write hiragana and katakana from scratch",
   "Tell the time, count things and ask prices",
   "Use verbs and adjectives in every polite and plain form",
   "Choose the right particle for topic, subject, place and time",
-  "Make requests, ask permission and invite people",
-  "Give reasons, compare, and say what you must do",
+  "Make requests, ask permission, invite people and give reasons",
+  "Know the N5 core vocabulary and about 100 kanji",
   "Read short notes and notices, and follow everyday conversations",
   "Sit a full mock of the JLPT N5",
 ];
-const STUDY_INCLUDES = [
+const INCLUDES = [
+  ["type", "Hiragana and katakana from scratch"],
   ["book", "Detailed notes and tables in every unit"],
   ["headphones", "Audio for every word and sentence"],
-  ["chat", "AI speaking partner in every unit"],
+  ["chat", "AI speaking partner in the grammar units"],
   ["pencil", "AI feedback on your written answers"],
-  ["type", "Romaji or kana, never mixed"],
 ] as const satisfies readonly (readonly [IconName, string])[];
-export const STEP_ICON: Record<StepId, IconName> = { learn: "book", drill: "bolt", watch: "film", practice: "clipboard", speak: "mic" };
+export const STEP_ICON: Record<StepId, IconName> = { learn: "book", drill: "bolt", practice: "clipboard", speak: "mic" };
 
 function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId: string }) {
   const router = useRouter();
@@ -75,12 +58,8 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
   const [key, setKey] = useState<string | null>(null);
   // First visit opens the guide once; it's always one click away afterwards.
   const [guideOpen, setGuideOpen] = useState(() => !guideSeen());
-  const available = catalog.tracks.filter((t) => t.status === "unreviewed_preview");
-  // The outline the server sent is the learner's current track.
-  const trackId = course.trackId ?? progress.enrolment?.trackId ?? available[0]?.id ?? "";
-  const pilot = available.find((t) => t.id === trackId) ?? available[0];
-  const study = isStudyTrack(pilot?.id);
-  const sections = sectionsFor(pilot?.id);
+  const pilot = catalog.tracks.find((t) => t.status === "unreviewed_preview");
+  const sections = SECTIONS;
   const unitIds = new Set(course.units.map((u) => u.lessonId));
   // Progress covers every track; this page counts only the current course's units.
   const lessons = (progress.lessons ?? []).filter((l) => unitIds.has(l.lessonId));
@@ -90,12 +69,11 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
   const percent = Math.round((passed / Math.max(1, total)) * 100);
   const nextId = progress.nextLessonId ?? course.units[0]?.lessonId;
   const next = course.units.find((u) => u.lessonId === nextId) ?? course.units[0];
-  const [expandedSections, setExpandedSections] = useState<Set<number>>(() => new Set([sectionIndex(next?.number ?? 1, pilot?.id)]));
+  const [expandedSections, setExpandedSections] = useState<Set<number>>(() => new Set([sectionIndex(next?.number ?? 1)]));
   const active = progress.attempts.filter((a) => a.status === "active").reverse();
-  const planned = catalog.tracks.filter((t) => t.status === "planned");
   const speakingDone = lessons.filter((l) => l.speaking === "demonstrated").length;
   const minutes = course.units.reduce((sum, u) => sum + stepsFor(u.kind).reduce((m, s) => m + STEP_INFO[s].minutes, 0), 0);
-  const words = course.units.length * 10;
+  const words = 600;
 
   /** Reconcile the chosen script on every explicit action: initial progress can be stale. */
   async function open(lessonId: string) {
@@ -112,21 +90,6 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
     } catch (e) {
       setError(e);
     } finally {
-      lock.current = false;
-      setBusy(null);
-    }
-  }
-  /** Switching course saves a new enrolment, then reloads the outline for that track. */
-  async function switchTrack(id: string) {
-    if (!script || id === pilot?.id || lock.current) return;
-    lock.current = true;
-    setBusy(id);
-    setError(null);
-    try {
-      await courseRequest<N5Enrolment>("/enrolments", { trackId: id, script, idempotencyKey: newKey() });
-      location.reload();
-    } catch (e) {
-      setError(e);
       lock.current = false;
       setBusy(null);
     }
@@ -148,8 +111,8 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
   const card = (
     <aside className="n5-course-card" aria-label="Your course">
       <div className="n5-cover" aria-hidden>
-        <span className="n5-cover-label">{study ? "JLPT N5 · Study" : "JLPT N5 · Season 1"}</span>
-        <span className="n5-cover-title">{study ? "N5 Study" : "Your Lie in April"}</span>
+        <span className="n5-cover-label">JLPT N5</span>
+        <span className="n5-cover-title">Japanese from zero</span>
         <span className="n5-cover-keys" />
       </div>
       <div className="n5-card-body">
@@ -164,22 +127,6 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
             <span style={{ width: `${percent}%` }} />
           </span>
         </div>
-        {available.length > 1 && (
-          <div className="n5-field">
-            <span className="n5-field-label" aria-hidden>
-              Course
-            </span>
-            <fieldset disabled={Boolean(busy) || !script} className="n5-toggle n5-toggle-wide">
-              <legend className="n5-visually-hidden">Course</legend>
-              {available.map((t) => (
-                <label key={t.id} data-checked={t.id === pilot?.id}>
-                  <input type="radio" name="course-track" value={t.id} checked={t.id === pilot?.id} onChange={() => switchTrack(t.id)} />
-                  {t.id === STUDY_TRACK_ID ? "N5 Study" : t.title}
-                </label>
-              ))}
-            </fieldset>
-          </div>
-        )}
         <div className="n5-field">
           <span className="n5-field-label" aria-hidden>
             Japanese display
@@ -209,7 +156,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
             <strong>
               Unit {next.number}: {next.title}
             </strong>
-            <small className="n5-muted">{unitLabel(next, pilot?.id)}</small>
+            <small className="n5-muted">{unitLabel(next)}</small>
           </div>
         )}
         {Boolean(error) && <Failure error={error} />}
@@ -219,7 +166,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
         {!script && <p className="n5-muted n5-center">Choose romaji or kana to begin.</p>}
         <p className="n5-card-includes-title">This course includes</p>
         <ul className="n5-card-includes">
-          {(study ? STUDY_INCLUDES : INCLUDES).map(([icon, text]) => (
+          {INCLUDES.map(([icon, text]) => (
             <li key={text}>
               <Icon name={icon} />
               {text}
@@ -245,12 +192,8 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           <nav className="n5-crumbs" aria-label="Breadcrumb">
             <Link href="/app">AnimeVocab</Link> <span aria-hidden>›</span> Japanese <span aria-hidden>›</span> JLPT N5
           </nav>
-          <h1>{study ? "Japanese for Beginners: JLPT N5" : "Japanese for Beginners: JLPT N5 with Your Lie in April"}</h1>
-          <p className="n5-hero-sub">
-            {study
-              ? "Plain N5 study, no anime: detailed notes, words and grammar, graded practice, then speak with an AI partner. It ends with a full mock of the test."
-              : "Learn real beginner Japanese one episode at a time: study the words, watch the episode, practise, then speak with an AI partner."}
-          </p>
+          <h1>Japanese for Beginners: JLPT N5</h1>
+          <p className="n5-hero-sub">Start with hiragana and finish with a mock JLPT N5: detailed notes, words and grammar, graded practice, and an AI speaking partner.</p>
           <div className="n5-hero-tags">
             <span className="n5-pill">Beginner</span>
             <span className="n5-pill">Romaji or kana</span>
@@ -258,7 +201,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           </div>
           <ul className="n5-hero-meta">
             <li>{total} units</li>
-            {!study && <li>22 episodes</li>}
+            <li>Kana from scratch</li>
             <li>{words}+ words</li>
             <li>~{Math.round(minutes / 60)} hours</li>
             <li>AI speaking practice</li>
@@ -290,7 +233,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           <section className="n5-box n5-learn-box">
             <h2>What you&apos;ll learn</h2>
             <ul className="n5-outcomes">
-              {(study ? STUDY_OUTCOMES : OUTCOMES).map((o) => (
+              {OUTCOMES.map((o) => (
                 <li key={o}>{o}</li>
               ))}
             </ul>
@@ -300,7 +243,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
             <div className="n5-syllabus-head">
               <h2 id="n5-content-title">Course content</h2>
               <span className="n5-muted">
-                {sections.length} sections · {total} units{study ? "" : " · 22 episodes"}
+                {sections.length} sections · {total} units
               </span>
               <button type="button" className="n5-link" onClick={() => setExpandedSections(allOpen ? new Set() : new Set(sections.map((_, i) => i)))}>
                 {allOpen ? "Collapse all sections" : "Expand all sections"}
@@ -348,7 +291,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
                                   <strong>
                                     Unit {u.number}: {u.title}
                                   </strong>
-                                  <small>{study || u.episode ? unitLabel(u, pilot?.id) : u.kind === "final" ? "Season final · cumulative test" : "Checkpoint · review of units 1–11"}</small>
+                                  <small>{unitLabel(u)}</small>
                                 </span>
                                 <span className="n5-syl-steps" aria-hidden title={`${done.size} of ${steps.length} steps done`}>
                                   {steps.map((s) => (
@@ -373,7 +316,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           <section className="n5-box">
             <h2>How each unit works</h2>
             <ol className="n5-how">
-              {(study ? (["learn", "drill", "practice", "speak"] as const) : (["learn", "drill", "watch", "practice", "speak"] as const)).map((s, i) => (
+              {(["learn", "drill", "practice", "speak"] as const).map((s, i) => (
                 <li key={s}>
                   <span className="n5-how-icon">
                     <Icon name={STEP_ICON[s]} size={18} />
@@ -394,29 +337,12 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           <section className="n5-about">
             <h2>Good to know</h2>
             <ul>
-              {study ? (
-                <>
-                  <li>Japanese appears in romaji or kana only. Kanji isn&apos;t taught in the app yet, so learn the N5 kanji alongside it.</li>
-                  <li>All example sentences and questions are original practice material.</li>
-                </>
-              ) : (
-                <>
-                  <li>Each unit links to official services such as Netflix, U-NEXT, FOD, Hulu, Prime Video and Crunchyroll, with your region first. Availability depends on your country.</li>
-                  <li>All example sentences and questions are original practice material, not lines from the show.</li>
-                </>
-              )}
+              <li>Units 1 to 8 teach hiragana and katakana and always show kana. After them, switch Japanese display to Kana.</li>
+              <li>Typed answers in kana need a Japanese keyboard: on a Mac, add the Japanese Romaji input and type ka to get か.</li>
+              <li>Kanji appear only in the kanji units and the mock test; everywhere else Japanese is in one script, never mixed.</li>
+              <li>All example sentences and questions are original practice material.</li>
               <li>{course.limitation}</li>
             </ul>
-            <p className="n5-muted">
-              More anime tracks are planned:{" "}
-              {planned.map((t, i) => (
-                <span key={t.id}>
-                  {i > 0 && ", "}
-                  {t.title}
-                </span>
-              ))}
-              .
-            </p>
           </section>
         </div>
       </div>
