@@ -1,9 +1,9 @@
-/** Anime-free N5 study track, units 13-17, ending in the mock-exam final. Notation and rules as in ./study-a.ts. */
+/** N5 units: giving and receiving, around town, reading, listening, and the mock-exam final. Notation as in ./study-a.ts. */
 import { P, W, type UnitSource } from "./curriculum";
 
 export const STUDY_C: UnitSource[] = [
   {
-    unit: 13, kind: "study", episode: null, title: "Giving, receiving and set phrases",
+    kind: "study", title: "Giving, receiving and set phrases",
     canDo: "Say who gave what to whom, and use the everyday set phrases.",
     notes: [
       { heading: "Which way is the gift going?", body: ["あげる gives outwards, to someone else. もらう receives, from someone: the giver takes に or から. くれる is someone giving to me or my family. あげる never points at the speaker."],
@@ -58,7 +58,7 @@ export const STUDY_C: UnitSource[] = [
       prompts: ["Say what you got, and from whom, with もらいました.", "Say something you gave someone with あげました.", "Thank Haru, and reply to a thank-you."] },
   },
   {
-    unit: 14, kind: "study", episode: null, title: "Around town",
+    kind: "study", title: "Around town",
     canDo: "Ask for and give directions, shop, and get around by train and bus.",
     notes: [
       { heading: "Shops end in や", body: ["Many shop names are the goods + や: ほんや (books), やおや (vegetables), パンや (bread), はなや (flowers), くすりや (medicine)."] },
@@ -108,7 +108,7 @@ export const STUDY_C: UnitSource[] = [
       prompts: ["Give Haru directions with ～て ください.", "Use みぎ or ひだり with まがって.", "Check you understood by repeating the directions."] },
   },
   {
-    unit: 15, kind: "study", episode: null, title: "Reading practice",
+    kind: "study", title: "Reading practice",
     canDo: "Find the one detail a question asks about in notes, emails, diaries and notices.",
     notes: [
       { heading: "Four reading habits", body: [
@@ -156,7 +156,7 @@ export const STUDY_C: UnitSource[] = [
       prompts: ["Tell Haru two things you'll do tomorrow, with times.", "Use でも once.", "Ask Haru to bring something, or not to bring anything."] },
   },
   {
-    unit: 16, kind: "study", episode: null, title: "Listening practice",
+    kind: "study", title: "Listening practice",
     canDo: "Catch the final decision in a conversation and pick the right reply.",
     notes: [
       { heading: "The four listening question types", body: ["N5 listening has four kinds of question, and each has a predictable trap."],
@@ -203,7 +203,7 @@ export const STUDY_C: UnitSource[] = [
       prompts: ["Suggest a time.", "Say a time doesn't work with ちょっと.", "Agree on a place with じゃあ."] },
   },
   {
-    unit: 17, kind: "final", episode: null, title: "Final: the N5 mock",
+    kind: "final", title: "Final: the N5 mock",
     canDo: "Show what you can do across the whole course, in the formats the JLPT N5 uses.",
     notes: [
       { heading: "How the JLPT N5 is scored", body: ["The test has three sections and about ninety minutes in all. You must clear both section minimums and the total at the same time."],
@@ -229,31 +229,31 @@ export const STUDY_C: UnitSource[] = [
       ["B", "はい、 ぜひ！", "Yes, I'd love to!"],
     ],
     questions: [
-      P("q1", "grammar", "Choose: It's my umbrella.", ["わたし_の かさ_です。", "わたし_は かさ_です。", "わたし_が かさ_です。"], "の shows possession.", { objective: "s01-grammar" }),
-      P("q2", "vocabulary", "How do you say four o'clock?", ["よじ", "よんじ", "しじ"], "Four o'clock is よじ.", { objective: "s02-vocabulary" }),
-      P("q3", "grammar", "The ～ます form of かえる (go home)?", ["かえります", "かえます", "かえいます"], "かえる is group 1.", { objective: "s03-grammar" }),
-      P("q4", "grammar", "Choose: The movie was interesting.", ["えいが_は おもしろかった_です。", "えいが_は おもしろい_でした。", "えいが_は おもしろかった_でした。"], "い-adjectives carry their own past.", { objective: "s04-grammar" }),
-      P("q5", "grammar", "Choose: Who made this cake?", ["だれ_が この ケーキ_を つくりましたか。", "だれ_は この ケーキ_を つくりましたか。", "だれ_を この ケーキ_が つくりましたか。"], "A question word as subject takes が.", { objective: "s05-grammar" }),
-      P("q6", "grammar", "The て-form of いく (go)?", ["いって", "いいて", "いきて"], "The one exception.", { objective: "s06-grammar" }),
-      P("q7", "grammar", "The ない-form of かう (buy)?", ["かわない", "かあない", "かいない"], "う becomes わ.", { objective: "s07-grammar" }),
-      P("q8", "grammar", "Choose: I went to the station to meet my friend.", ["ともだち_を むかえ_に えき_へ いきました。", "ともだち_を むかえる_に えき_へ いきました。", "ともだち_を むかえて_に えき_へ いきました。"], "Purpose: the ます stem + に.", { objective: "s08-grammar" }),
-      P("q9", "grammar", "Choose: I did my homework before eating dinner.", ["ばんごはん_を たべる まえ_に、 しゅくだい_を しました。", "ばんごはん_を たべた まえ_に、 しゅくだい_を しました。", "ばんごはん_を たべて まえ_に、 しゅくだい_を しました。"], "まえ_に always takes the dictionary form.", { objective: "s09-grammar" }),
-      P("q10", "grammar", "Choose: I only have five hundred yen.", ["ごひゃく えん しか ありません。", "ごひゃく えん しか あります。", "ごひゃく えん だけ ありません。"], "しか needs a negative.", { objective: "s10-grammar" }),
-      P("q11", "grammar", "Choose: Because I'm free, ...", ["ひま_だ_から、", "ひま_から、", "ひま_な_から、"], "A な-adjective needs だ before から.", { objective: "s11-grammar" }),
-      P("q12", "grammar", "Did you buy anything? Choose: No, nothing.", ["いいえ、 なにも かいませんでした。", "いいえ、 なにか かいませんでした。", "いいえ、 なにも かいました。"], "なにも + negative.", { objective: "s12-grammar" }),
-      P("q13", "grammar", "Choose: My sister gave me a bag.", ["あね_が わたし_に かばん_を くれました。", "あね_が わたし_に かばん_を あげました。", "あね_が わたし_に かばん_を もらいました。"], "Towards the speaker: くれる.", { objective: "s13-grammar" }),
-      P("q14", "grammar", "Choose: I put on my shoes.", ["くつ_を はきます。", "くつ_を きます。", "くつ_を かぶります。"], "Shoes take はく.", { objective: "s14-grammar" }),
-      P("q15", "grammar", "Sentence building. Order the pieces: わたし_は ＿ ＿ ★ ＿ のみます, using まいあさ, うち_で, コーヒー and を. Which piece goes on the star?", ["コーヒー", "まいあさ", "を"], "まいあさ うち_で コーヒー を のみます: the third piece is コーヒー, even if the first two swap.", { objective: "s15-grammar" }),
-      P("q16", "reading", "Read the notice. When can you go on Sunday?", ["From ten to five", "From nine to seven", "It's closed"], "にちようび_は じゅうじ_から ごじ_まで.", { ja: "へいじつ_は くじ_から しちじ_まで_です。 どようび_と にちようび_は じゅうじ_から ごじ_まで_です。", en: true, objective: "s15-reading" }),
-      P("q17", "listening", "Listen. When and where will they meet?", ["Eleven, in front of the station", "Ten, in front of the station", "Eleven, at a café"], "The final plan wins.", { audio: "じゅうじ_は ちょっと。 じゅういちじ_は どう_ですか。 いい_ですよ。 じゃあ、 じゅういちじ_に えき_の まえ_で。", en: true, objective: "s16-listening" }),
-      P("q18", "listening", "Listen. What is the best reply?", ["ろくじ_まで_です。", "ろくじ_から_です。", "ろくじかん_です。"], "なんじ_まで asks until when.", { audio: "なんじ_まで しごと_ですか。", objective: "s16-listening" }),
-      P("q19", "listening", "Listen. What will the speaker order?", ["Black tea", "Coffee", "Juice"], "こうちゃ_に します.", { audio: "わたし_は コーヒー_じゃ なくて、 こうちゃ_に します。", en: true, objective: "s08-listening" }),
-      P("q20", "listening", "Listen. What does the speaker want?", ["To hear it again", "To leave", "To buy something"], "もう いちど おねがい_します: once more, please.", { audio: "すみません、 もう いちど おねがい_します。", en: true, objective: "s16-listening" }),
+      P("q1", "vocabulary", "How is 山 read?", ["やま", "かわ", "そら"], "山 is やま, mountain. 川 is かわ, 空 is そら.", { objective: "s30-vocabulary" }),
+      P("q2", "vocabulary", "Which kanji is がっこう (school)?", ["学校", "学生", "先生"], "学校 is がっこう. 学生 is student, 先生 teacher.", { en: true, objective: "s29-vocabulary" }),
+      P("q3", "vocabulary", "How do you say four o'clock?", ["よじ", "よんじ", "しじ"], "Four o'clock is よじ.", { objective: "s09-vocabulary" }),
+      P("q4", "grammar", "The ～ます form of かえる (go home)?", ["かえります", "かえます", "かえいます"], "かえる is group 1.", { objective: "s10-grammar" }),
+      P("q5", "grammar", "Choose: The movie was interesting.", ["えいが_は おもしろかった_です。", "えいが_は おもしろい_でした。", "えいが_は おもしろかった_でした。"], "い-adjectives carry their own past.", { objective: "s12-grammar" }),
+      P("q6", "grammar", "Choose: Who made this cake?", ["だれ_が この ケーキ_を つくりましたか。", "だれ_は この ケーキ_を つくりましたか。", "だれ_を この ケーキ_が つくりましたか。"], "A question word as subject takes が.", { objective: "s14-grammar" }),
+      P("q7", "grammar", "The て-form of いく (go)?", ["いって", "いいて", "いきて"], "The one exception.", { objective: "s15-grammar" }),
+      P("q8", "grammar", "The ない-form of かう (buy)?", ["かわない", "かあない", "かいない"], "う becomes わ.", { objective: "s17-grammar" }),
+      P("q9", "grammar", "Choose: I went to the station to meet my friend.", ["ともだち_を むかえ_に えき_へ いきました。", "ともだち_を むかえる_に えき_へ いきました。", "ともだち_を むかえて_に えき_へ いきました。"], "Purpose: the ます stem + に.", { objective: "s18-grammar" }),
+      P("q10", "grammar", "Choose: I put on my shoes.", ["くつ_を はきます。", "くつ_を きます。", "くつ_を かぶります。"], "Shoes take はく.", { objective: "s19-grammar" }),
+      P("q11", "grammar", "Choose: I did my homework before eating dinner.", ["ばんごはん_を たべる まえ_に、 しゅくだい_を しました。", "ばんごはん_を たべた まえ_に、 しゅくだい_を しました。", "ばんごはん_を たべて まえ_に、 しゅくだい_を しました。"], "まえ_に always takes the dictionary form.", { objective: "s20-grammar" }),
+      P("q12", "vocabulary", "Choose the word for 'weather'.", ["てんき", "でんき", "げんき"], "てんき is weather; でんき electricity; げんき healthy.", { objective: "s21-vocabulary" }),
+      P("q13", "grammar", "Choose: I only have five hundred yen.", ["ごひゃく えん しか ありません。", "ごひゃく えん しか あります。", "ごひゃく えん だけ ありません。"], "しか needs a negative.", { objective: "s22-grammar" }),
+      P("q14", "grammar", "Choose: Because I'm free, ...", ["ひま_だ_から、", "ひま_から、", "ひま_な_から、"], "A な-adjective needs だ before から.", { objective: "s23-grammar" }),
+      P("q15", "grammar", "Did you buy anything? Choose: No, nothing.", ["いいえ、 なにも かいませんでした。", "いいえ、 なにか かいませんでした。", "いいえ、 なにも かいました。"], "なにも + negative.", { objective: "s24-grammar" }),
+      P("q16", "grammar", "Choose: My sister gave me a bag.", ["あね_が わたし_に かばん_を くれました。", "あね_が わたし_に かばん_を あげました。", "あね_が わたし_に かばん_を もらいました。"], "Towards the speaker: くれる.", { objective: "s25-grammar" }),
+      P("q17", "grammar", "Sentence building. Order the pieces: わたし_は ＿ ＿ ★ ＿ のみます, using まいあさ, うち_で, コーヒー and を. Which piece goes on the star?", ["コーヒー", "まいあさ", "を"], "まいあさ うち_で コーヒー を のみます: the third piece is コーヒー, even if the first two swap.", { objective: "s32-grammar" }),
+      P("q18", "reading", "Read the notice. When can you go on Sunday?", ["From ten to five", "From nine to seven", "It's closed"], "にちようび_は じゅうじ_から ごじ_まで.", { ja: "へいじつ_は くじ_から しちじ_まで_です。 どようび_と にちようび_は じゅうじ_から ごじ_まで_です。", en: true, objective: "s32-reading" }),
+      P("q19", "listening", "Listen. When and where will they meet?", ["Eleven, in front of the station", "Ten, in front of the station", "Eleven, at a café"], "The final plan wins.", { audio: "じゅうじ_は ちょっと。 じゅういちじ_は どう_ですか。 いい_ですよ。 じゃあ、 じゅういちじ_に えき_の まえ_で。", en: true, objective: "s33-listening" }),
+      P("q20", "listening", "Listen. What is the best reply?", ["ろくじ_まで_です。", "ろくじ_から_です。", "ろくじかん_です。"], "なんじ_まで asks until when.", { audio: "なんじ_まで しごと_ですか。", objective: "s33-listening" }),
     ],
     writing: [
-      W("w1", "Write in Japanese: 'Nice to meet you. I'm a student.'", ["はじめまして。 がくせい_です。", "はじめまして。 わたし_は がくせい_です。"], "s01-writing"),
-      W("w2", "Write in Japanese: 'Yesterday I went to the library by train.'", ["きのう でんしゃ_で としょかん_に いきました。", "きのう でんしゃ_で としょかん_へ いきました。"], "s03-writing"),
-      W("w3", "Write in Japanese: 'It's cold, so let's go home.'", ["さむい_です_から、 かえりましょう。", "さむい_から、 かえりましょう。"], "s11-writing"),
+      W("w1", "Write in Japanese: 'I'll have coffee.'", ["コーヒー_に します。", "わたし_は コーヒー_に します。"], "s18-writing"),
+      W("w2", "Write in Japanese: 'Yesterday I went to the library by train.'", ["きのう でんしゃ_で としょかん_に いきました。", "きのう でんしゃ_で としょかん_へ いきました。"], "s10-writing"),
+      W("w3", "Write in Japanese: 'It's cold, so let's go home.'", ["さむい_です_から、 かえりましょう。", "さむい_から、 かえりましょう。"], "s23-writing"),
     ],
     speaking: { goal: "Hold a short conversation: introduce yourself, describe your week and make a plan with a reason.", opener: ["こんにちは！ まず、 じこしょうかい_を して ください。", "Hello! First, please introduce yourself."],
       prompts: ["Introduce yourself.", "Describe your routine or what you did yesterday.", "Make a plan with Haru and give a reason."] },

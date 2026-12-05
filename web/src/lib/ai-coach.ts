@@ -403,7 +403,7 @@ export function courseInstructions(course: CourseContext | undefined): string {
       ? "Write every Japanese word or sentence in romaji only (Hepburn), never kana or kanji, followed by the English."
       : "Write every Japanese word or sentence in hiragana/katakana only, never kanji, followed by the English.";
   return (
-    "\n\nThe learner is a complete beginner taking AnimeVocab's JLPT N5 course while watching Your Lie in April. " +
+    "\n\nThe learner is a complete beginner taking AnimeVocab's JLPT N5 course. " +
     `They are on unit ${course.unit}${course.title ? ` (${course.title})` : ""}.` +
     (course.canDo ? ` Unit goal: ${course.canDo}` : "") +
     (course.words.length ? ` Unit words: ${course.words.join("; ")}.` : "") +

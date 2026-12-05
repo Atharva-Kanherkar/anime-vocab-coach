@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { answersSchema, attemptSchema, completeAnswers, conversationStartSchema, emptySchema, enrolmentSchema, eventSchema, fingerprint, finishSchema, grade, heardSchema, packHash, review, turnSchema, validScript, validateAnswers, invalidAnswerQuestionId } from "./domain";
+import { answersSchema, attemptSchema, completeAnswers, conversationStartSchema, emptySchema, enrolmentSchema, fingerprint, finishSchema, grade, heardSchema, packHash, review, turnSchema, validScript, validateAnswers, invalidAnswerQuestionId } from "./domain";
 import { LESSONS, MAX_QUESTIONS, lessonById, publicLesson } from "./course";
-import { CONTENT_VERSION, EPISODE_ID, LESSON_ID, TRACK_ID, correctAnswers } from "../../test/answers";
+import { CONTENT_VERSION, LESSON_ID, TRACK_ID, correctAnswers } from "../../test/answers";
 
 const lesson = lessonById(LESSON_ID)!;
 
@@ -13,10 +13,11 @@ describe("strict request contracts", () => {
     for (const idempotencyKey of ["", "a".repeat(101), "a/b", "鍵", " space", "a.b"]) expect(enrolmentSchema.safeParse({ ...enrolment, idempotencyKey }).success).toBe(false);
     expect(enrolmentSchema.safeParse({ ...enrolment, idempotencyKey: "x".repeat(100) }).success).toBe(true);
     expect(enrolmentSchema.safeParse({ ...enrolment, trackId: "spy-x-family-2022" }).success).toBe(false);
+    expect(enrolmentSchema.safeParse({ ...enrolment, trackId: "your-lie-in-april-2014" }).success).toBe(false);
     expect(enrolmentSchema.safeParse({ ...enrolment, userId: "victim" }).success).toBe(false);
     expect(enrolmentSchema.safeParse({ ...enrolment, score: 100 }).success).toBe(false);
   });
-  it("pins content and bounds revisions, answers, events and finish bodies", () => {
+  it("pins content and bounds revisions, answers and finish bodies", () => {
     const create = { lessonId: LESSON_ID, contentVersion: CONTENT_VERSION, idempotencyKey: "one" };
     expect(attemptSchema.parse(create)).toEqual(create);
     for (const script of ["romaji", "kana"]) expect(attemptSchema.parse({ ...create, script })).toEqual({ ...create, script });
@@ -33,11 +34,6 @@ describe("strict request contracts", () => {
     expect(answersSchema.safeParse({ ...snapshot, answers: Array(MAX_QUESTIONS + 1).fill(snapshot.answers[0]) }).success).toBe(false);
     for (const value of ["", "a".repeat(501)]) expect(answersSchema.safeParse({ ...snapshot, answers: [{ questionId: "q1", value }] }).success).toBe(false);
     expect(answersSchema.safeParse({ ...snapshot, answers: [{ questionId: "q1", value: "a".repeat(500) }] }).success).toBe(true);
-    const event = { episodeId: EPISODE_ID, kind: "watch_complete", idempotencyKey: "watch" };
-    expect(eventSchema.parse(event)).toEqual(event);
-    expect(eventSchema.safeParse({ ...event, kind: "mastered" }).success).toBe(false);
-    expect(eventSchema.safeParse({ ...event, kind: "practice_complete" }).success).toBe(true);
-    expect(eventSchema.safeParse({ ...event, episodeId: "other" }).success).toBe(false);
     const heard = { lessonId: LESSON_ID, wordIds: ["tomodachi"] };
     expect(heardSchema.parse(heard)).toEqual(heard);
     expect(heardSchema.safeParse({ ...heard, wordIds: Array(20).fill("piano") }).success).toBe(true);
@@ -65,7 +61,9 @@ describe("pure script validation", () => {
     expect(invalidAnswerQuestionId(lesson, [{ questionId: "unknown", value: "a" }], "romaji")).toBe("unknown");
     expect(invalidAnswerQuestionId(lesson, [{ questionId: "q1", value: "invalid" }], "romaji")).toBe("q1");
     expect(invalidAnswerQuestionId(lesson, [{ questionId: "q1", value: "a" }, { questionId: "q1", value: "a" }], "romaji")).toBe("q1");
-    expect(invalidAnswerQuestionId(lessonById(LESSONS[1].id)!, [{ questionId: "q9", value: "a" }], "romaji")).toBe("q9");
+    expect(invalidAnswerQuestionId(lessonById(LESSONS[1].id)!, [{ questionId: "q13", value: "a" }], "romaji")).toBe("q13");
+    // Kana units have no typed answers.
+    expect(invalidAnswerQuestionId(LESSONS[0], [{ questionId: "w1", value: "a" }], "romaji")).toBe("w1");
   });
   it.each(["romaji", "kana"] as const)("accepts the %s fixture and rejects wrong-script production", (script) => {
     for (const unit of LESSONS.map((l) => l.unit)) {
@@ -91,42 +89,39 @@ describe("public rendering and server grading", () => {
   it.each(["romaji", "kana"] as const)("returns only public fields in %s for every lesson", (script) => {
     for (const l of LESSONS) {
       const pub = publicLesson(l, script);
-      expect(pub).toMatchObject({ apiVersion: 1, id: l.id, courseId: "n5-foundations", contentVersion: CONTENT_VERSION, episodeId: l.episodeId, script, status: "unreviewed_preview", trackId: l.trackId, unit: l.unit });
+      expect(pub).toMatchObject({ apiVersion: 1, id: l.id, courseId: "n5-foundations", contentVersion: CONTENT_VERSION, episodeId: null, episode: null, watchLinks: [], summary: null, summarySource: null, script, status: "unreviewed_preview", trackId: TRACK_ID, unit: l.unit });
       expect(pub.questions).toHaveLength(l.questions.length);
       pub.questions.forEach((q, i) => {
         const source = l.questions[i];
         expect(q).toMatchObject({ id: source.id, objectiveId: source.objectiveId, prompt: source.prompt[script], kind: source.kind, skill: source.skill });
         if (source.kind === "choice") {
           expect(q.choices).toEqual(source.choices.map((c) => ({ id: c.id, text: c.text[script] })));
-          if (source.choiceLanguage === "ja") q.choices!.forEach((c) => expect(validScript(c.text, script)).toBe(true));
+          // Kana units always show kana.
+          if (source.choiceLanguage === "ja") q.choices!.forEach((c) => expect(validScript(c.text, l.kind === "kana" ? "kana" : script)).toBe(true));
         } else expect(q.choices).toBeUndefined();
       });
-      for (const text of [...pub.vocabulary.map((v) => v.reading), ...pub.grammar.flatMap((g) => g.examples.map((e) => e.text)), ...pub.dialogue.map((d) => d.text), pub.speaking.opener.text])
-        expect(validScript(text, script)).toBe(true);
+      for (const text of [...(l.kind === "kanji" ? [] : pub.vocabulary.map((v) => v.reading)), ...pub.grammar.flatMap((g) => g.examples.map((e) => e.text)), ...pub.dialogue.map((d) => d.text), pub.speaking.opener.text])
+        expect(validScript(text, l.kind === "kana" ? "kana" : script)).toBe(true);
       expect(JSON.stringify(pub)).not.toMatch(/correctOption|references|transcript/);
       for (const q of pub.questions) expect(Object.keys(q)).not.toContain("explanation");
     }
-    const links = publicLesson(lesson, script).watchLinks;
-    expect(links.map((l) => l.provider)).toEqual(["Netflix", "U-NEXT", "FOD", "Hulu Japan", "Prime Video Japan", "Crunchyroll", "Hulu", "Prime Video", "Sony LIV", "ADN", "Apple TV"]);
-    expect(links.find((l) => l.provider === "U-NEXT")).toMatchObject({ scope: "episode", url: "https://video.unext.jp/episode/SID0012508/ED00071632", regions: ["JP"], checkedAt: "2026-10-30" });
-    expect(links.find((l) => l.provider === "Crunchyroll")).toMatchObject({ scope: "series", note: "Not available in Japan" });
-    expect(publicLesson(lesson, script).summarySource).toBe("https://www.yourlieinapril.com/story/01.html");
   });
   it("links lessons in order", () => {
     expect(publicLesson(LESSONS[0], "kana").previousLessonId).toBeNull();
     expect(publicLesson(LESSONS[0], "kana").nextLessonId).toBe(LESSONS[1].id);
-    expect(publicLesson(LESSONS[23], "kana").nextLessonId).toBeNull();
+    expect(publicLesson(LESSONS.at(-1)!, "kana").nextLessonId).toBeNull();
   });
   it("perfect objective answers pass the lesson gate but never award writing, speaking or mastery", () => {
-    expect(grade(lesson, correctAnswers(), "romaji")).toEqual({ correct: 8, total: 8, objectivePercent: 100, passed: true,
-      skills: { vocabulary: { correct: 3, total: 3 }, grammar: { correct: 2, total: 2 }, reading: { correct: 1, total: 1 }, listening: { correct: 2, total: 2 } },
+    expect(grade(lesson, correctAnswers(), "romaji")).toEqual({ correct: 12, total: 12, objectivePercent: 100, passed: true,
+      skills: { vocabulary: { correct: 6, total: 6 }, grammar: { correct: 3, total: 3 }, reading: { correct: 1, total: 1 }, listening: { correct: 2, total: 2 } },
       production: "needs_review", speaking: "not_assessed", kanjiLiteracy: "not_assessed", mastery: false, outcome: "preview_practice_complete", script: "romaji" });
     const answers = correctAnswers("kana");
     const wrong = (index: number) => lesson.questions[index].kind === "choice" ? (lesson.questions[index] as { choices: { id: string }[] }).choices.find((c) => c.id !== answers[index].value)!.id : "";
     answers[0].value = wrong(0);
-    expect(grade(lesson, answers, "kana")).toMatchObject({ correct: 7, total: 8, objectivePercent: 87.5, passed: true, script: "kana" });
+    expect(grade(lesson, answers, "kana")).toMatchObject({ correct: 11, total: 12, passed: true, script: "kana" });
     answers[1].value = wrong(1);
-    expect(grade(lesson, answers, "kana")).toMatchObject({ correct: 6, objectivePercent: 75, passed: false });
+    answers[2].value = wrong(2);
+    expect(grade(lesson, answers, "kana")).toMatchObject({ correct: 9, objectivePercent: 75, passed: false });
     expect(() => grade(lesson, [], "romaji")).toThrow("incomplete_answers");
     answers[0].value = "garbage";
     expect(() => grade(lesson, answers, "kana")).toThrow("incomplete_answers");
@@ -134,10 +129,10 @@ describe("public rendering and server grading", () => {
   it("reviews every question with the key, explanation, transcript and references in the attempt script", () => {
     const answers = correctAnswers("kana");
     const items = review(lesson, answers, "kana");
-    expect(items).toHaveLength(10);
-    for (const item of items.slice(0, 8)) expect(item).toMatchObject({ correct: true, correctChoiceId: expect.any(String), explanation: expect.any(String) });
-    expect(items.find((i) => i.questionId === "q7")!.transcript).toBe("おはようございます。");
-    expect(items.find((i) => i.questionId === "w1")).toEqual({ questionId: "w1", correct: null, answer: answers[8].value, references: ["はじめまして。わたしは コウセイです。", "はじめまして。コウセイです。"] });
+    expect(items).toHaveLength(14);
+    for (const item of items.slice(0, 12)) expect(item).toMatchObject({ correct: true, correctChoiceId: expect.any(String), explanation: expect.any(String) });
+    expect(items.find((i) => i.questionId === "q10")!.transcript).toBe("いま ごご さんじ はんです。");
+    expect(items.find((i) => i.questionId === "w1")).toEqual({ questionId: "w1", correct: null, answer: answers[12].value, references: ["りんごを みっつ ください。"] });
     expect(review(lesson, [], "romaji").every((i) => i.answer === null)).toBe(true);
   });
   it("pins a per-lesson pack hash", async () => {
@@ -178,8 +173,8 @@ describe("learning request contracts", () => {
     expect(emptySchema.safeParse({ passed: true }).success).toBe(false);
   });
   it("passes at exactly 80% and not below", () => {
-    const final = LESSONS[23];
-    const answers = correctAnswers("romaji", 24);
+    const final = LESSONS.at(-1)!;
+    const answers = correctAnswers("romaji", final.unit);
     const choices = final.questions.filter((q) => q.kind === "choice");
     for (const q of choices.slice(0, 4)) {
       const index = answers.findIndex((a) => a.questionId === q.id);

@@ -1,5 +1,5 @@
 /**
- * Anime-free N5 study track, units 1-6. Same notation and rules as ./curriculum.ts:
+ * N5 grammar units: numbers and time, polite verbs, adjectives, particles, the te-form. Same notation and rules as ./curriculum.ts:
  * kana only, spaces between phrases, _ between words, ^ before names, and the first
  * choice of every question is the correct one. Original practice material, unreviewed.
  */
@@ -7,58 +7,7 @@ import { P, W, type UnitSource } from "./curriculum";
 
 export const STUDY_A: UnitSource[] = [
   {
-    unit: 1, kind: "study", episode: null, title: "Sentences you already know",
-    canDo: "Use です sentences, の, こ・そ・あ・ど and あります / います without hesitating.",
-    notes: [
-      { heading: "The こ・そ・あ・ど map", body: ["こ is near me, そ is near you, あ is far from both of us, and ど asks which."],
-        table: { head: ["", "near me", "near you", "over there", "which?"], rows: [
-          ["thing", "これ", "それ", "あれ", "どれ"], ["thing + noun", "この", "その", "あの", "どの"], ["place", "ここ", "そこ", "あそこ", "どこ"]] },
-        trap: "これ stands alone; この needs a noun after it. So この ほん, never これ ほん." },
-      { heading: "と, や and も", body: ["と joins a complete list. や ... など gives a few examples. も means also, and it replaces は, が or を."],
-        examples: [["ペン_と ノート_が あります。", "There's a pen and a notebook, and nothing else."], ["わたし_も がくせい_です。", "I'm a student too."]],
-        trap: "Never はも or がも: も takes their place." },
-    ],
-    vocabulary: [
-      ["わたし", "I, me"], ["がくせい", "student"], ["せんせい", "teacher"], ["ともだち", "friend"], ["ほん", "book"], ["かさ", "umbrella"],
-      ["つくえ", "desk"], ["いす", "chair"], ["ねこ", "cat"], ["いぬ", "dog"], ["トイレ", "toilet"], ["えき", "station"],
-    ],
-    grammar: [
-      { title: "X_は Y_です, and its negative", explanation: "は marks the topic and is said like わ. です ends a polite sentence. Add か to ask a question, and swap です for じゃ ありません to say it is not so.",
-        examples: [["わたし_は がくせい_です。", "I am a student."], ["^タナカ_さん_は せんせい_ですか。", "Is Mr Tanaka a teacher?"], ["いいえ、 せんせい_じゃ ありません。", "No, he is not a teacher."]] },
-      { title: "A_の B: A's B", explanation: "の links two nouns. The last noun is the thing; everything before it describes it.",
-        examples: [["わたし_の ほん_です。", "It's my book."], ["にほんご_の せんせい", "a Japanese teacher"], ["ともだち_の おかあさん_の くるま", "my friend's mother's car"]] },
-      { title: "あります for things, います for people and animals", explanation: "Use あります for things and plants, います for people and animals. The place takes に.",
-        examples: [["つくえ_の うえ_に ほん_が あります。", "There is a book on the desk."], ["こうえん_に いぬ_が います。", "There is a dog in the park."], ["トイレ_は どこ_ですか。 あそこ_です。", "Where is the toilet? Over there."]] },
-    ],
-    dialogue: [
-      ["A", "すみません、 えき_は どこ_ですか。", "Excuse me, where is the station?"],
-      ["B", "えき_は あそこ_です。", "The station is over there."],
-      ["A", "あの おおきい たてもの_ですか。", "That big building?"],
-      ["B", "はい、 そう_です。 となり_に ぎんこう_も あります。", "Yes, that's it. There's a bank next to it, too."],
-    ],
-    questions: [
-      P("q1", "vocabulary", "Choose the word for 'teacher'.", ["せんせい", "がくせい", "ともだち"], "せんせい is a teacher; がくせい is a student."),
-      P("q2", "vocabulary", "What does this word mean?", ["desk", "chair", "umbrella"], "つくえ is a desk. いす is a chair.", { ja: "つくえ", en: true }),
-      P("q3", "grammar", "Choose: It's my umbrella.", ["わたし_の かさ_です。", "わたし_は かさ_です。", "わたし_が かさ_です。"], "の shows possession. わたし_は かさ_です would mean 'I am an umbrella'."),
-      P("q4", "grammar", "Choose: There is a cat under the chair.", ["いす_の した_に ねこ_が います。", "いす_の した_に ねこ_が あります。", "いす_の した_で ねこ_が います。"], "A cat is alive, so います. Where something exists takes に, not で."),
-      P("q5", "grammar", "Choose: This dictionary is Kim's.", ["この じしょ_は ^キム_さん_の_です。", "これ じしょ_は ^キム_さん_の_です。", "この_は じしょ_です。"], "Before a noun use この. これ stands alone."),
-      P("q6", "grammar", "The bag is near the listener. Choose: Your bag is there.", ["かばん_は そこ_に あります。", "かばん_は ここ_に あります。", "かばん_は あそこ_に あります。"], "そ is near the listener; こ is near the speaker; あ is far from both."),
-      P("q7", "grammar", "Choose: Tanaka is a student too.", ["^タナカ_さん_も がくせい_です。", "^タナカ_さん_は_も がくせい_です。", "^タナカ_さん_も_は がくせい_です。"], "も replaces は. はも is never right."),
-      P("q8", "grammar", "The bag holds a pen, a notebook, keys and more. Choose the natural sentence.", ["かばん_に ペン_や ノート_など_が あります。", "かばん_に ペン_と ノート_が あります。", "かばん_に ペン_も ノート_が あります。"], "や ... など lists examples. と says that is the whole list."),
-      P("q9", "reading", "Read: where is the cat?", ["Under the chair", "On the desk", "Next to the book"], "ねこ_は いす_の した_に います: the cat is under the chair.", { ja: "つくえ_の うえ_に ほん_が あります。 ねこ_は いす_の した_に います。", en: true }),
-      P("q10", "reading", "Read: what is Ms Lee?", ["A student", "A teacher", "It doesn't say"], "She is not a teacher but a student.", { ja: "^リー_さん_は せんせい_じゃ ありません。 がくせい_です。", en: true }),
-      P("q11", "listening", "Listen. What is the speaker asking?", ["Where is the toilet?", "Is this the toilet?", "Is there a toilet?"], "どこ_ですか asks where.", { audio: "トイレ_は どこ_ですか。", en: true }),
-      P("q12", "listening", "Listen. Whose car is it?", ["My friend's mother's", "My mother's friend's", "My friend's"], "The last noun is the thing; read the の chain from the front: friend, then friend's mother.", { audio: "ともだち_の おかあさん_の くるま_です。", en: true }),
-    ],
-    writing: [
-      W("w1", "Write in Japanese: 'My father's car is over there.'", ["ちち_の くるま_は あそこ_に あります。", "ちち_の くるま_は あそこ_です。"]),
-      W("w2", "Write in Japanese: 'Is this your book?'", ["これ_は あなた_の ほん_ですか。"]),
-    ],
-    speaking: { goal: "Point at things and say where they are.", opener: ["こんにちは。 ^ハル_です。 あなた_の へや_に なに_が ありますか。", "Hi, I'm Haru. What is there in your room?"],
-      prompts: ["Name two things in your room with あります.", "Say where one of them is with ～_の うえ_に or ～_の した_に.", "Ask Haru これ_は なん_ですか."] },
-  },
-  {
-    unit: 2, kind: "study", episode: null, title: "Numbers, time and money",
+    kind: "study", title: "Numbers, time and money",
     canDo: "Tell the time, give dates, count things and ask prices.",
     notes: [
       { heading: "Numbers and their sound changes", body: [
@@ -122,7 +71,7 @@ export const STUDY_A: UnitSource[] = [
       prompts: ["Tell Haru the time.", "Say what time you get up with ～_に おきます.", "Ask how much something is with いくら_ですか."] },
   },
   {
-    unit: 3, kind: "study", episode: null, title: "Verbs, politely",
+    kind: "study", title: "Verbs, politely",
     canDo: "Say what you do, did and didn't do, and where, how and with whom.",
     notes: [
       { heading: "Three verb groups", body: [
@@ -173,7 +122,7 @@ export const STUDY_A: UnitSource[] = [
       prompts: ["Say when you get up.", "Say what you eat or drink in the morning.", "Say how you get to work or school with ～_で."] },
   },
   {
-    unit: 4, kind: "study", episode: null, title: "Describing things",
+    kind: "study", title: "Describing things",
     canDo: "Describe people, places and things, now and in the past.",
     notes: [
       { heading: "The two conjugation tables", body: ["い-adjectives carry their own tense. な-adjectives behave like nouns. です only adds politeness."],
@@ -226,7 +175,7 @@ export const STUDY_A: UnitSource[] = [
       prompts: ["Describe your town with two adjectives.", "Use one い-adjective and one な-adjective.", "Say what you like with ～_が すき_です."] },
   },
   {
-    unit: 5, kind: "study", episode: null, title: "Particles that decide meaning",
+    kind: "study", title: "Particles that decide meaning",
     canDo: "Choose between は and が, に and で, and use を for movement.",
     notes: [
       { heading: "One place, four particles", body: ["Ask what the verb does to the place."],
@@ -277,7 +226,7 @@ export const STUDY_A: UnitSource[] = [
       prompts: ["Name a place near your home.", "Say where it is with ～_の となり_に or ～_の まえ_に.", "Ask Haru where something is."] },
   },
   {
-    unit: 6, kind: "study", episode: null, title: "The te-form",
+    kind: "study", title: "The te-form",
     canDo: "Make requests, link actions, say what's happening now, and ask permission.",
     notes: [
       { heading: "Making the て-form", body: ["Learn this table until it is automatic. It is also the base of the た-form in the next unit."],

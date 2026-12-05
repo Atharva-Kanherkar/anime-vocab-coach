@@ -1,67 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { UNITS } from "./curriculum";
 import { STUDY_UNITS } from "./study";
-import { CLIPS, EPISODE_IDS, LESSONS, LESSON_IDS, STUDY_TRACK_ID, TRACK_ID, courseOutline, publicLesson, trackLessons } from "./course";
+import { CLIPS, LESSONS, LESSON_IDS, TRACK_ID, courseOutline, publicLesson } from "./course";
 import { validScript } from "./domain";
 import { render } from "./text";
 import { courseRomajiWords } from "./tutor";
 
 const KANA = /[ぁ-ゖァ-ヺ]/;
 const KANJI = /[一-鿿㐀-䶿]/;
+const kinds = LESSONS.map((l) => l.kind);
 
-const YLIA = trackLessons(TRACK_ID);
-const STUDY = trackLessons(STUDY_TRACK_ID);
-
-describe("Your Lie in April course map", () => {
-  it("has 24 ordered units mapping every episode 1-22 exactly once", () => {
-    expect(YLIA).toHaveLength(24);
-    expect(YLIA.map((l) => l.unit)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
-    const episodes = YLIA.map((l) => l.episode?.number ?? null);
-    expect(episodes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, null, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, null]);
-    expect(YLIA[11].kind).toBe("study");
-    expect(YLIA[23].kind).toBe("final");
-    expect(YLIA.filter((l) => l.kind === "episode")).toHaveLength(22);
-    expect(new Set(EPISODE_IDS).size).toBe(22);
-    expect(courseOutline().units.map((u) => u.lessonId)).toEqual(YLIA.map((l) => l.id));
-    expect(courseOutline(TRACK_ID).trackId).toBe(TRACK_ID);
+describe("N5 course map", () => {
+  it("is one ordered course: kana first, then grammar and words, kanji, and the exam", () => {
+    expect(LESSONS).toHaveLength(34);
+    expect(LESSONS.length).toBe(STUDY_UNITS.length);
+    expect(LESSONS.map((l) => l.unit)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
+    expect(LESSONS.map((l) => l.id)).toEqual(LESSONS.map((l) => `n5-study-u${String(l.unit).padStart(2, "0")}`));
+    expect(kinds.slice(0, 8)).toEqual(Array(8).fill("kana"));
+    expect(kinds.slice(26, 31)).toEqual(Array(5).fill("kanji"));
+    expect(kinds.at(-1)).toBe("final");
+    expect(kinds.filter((k) => k === "study")).toHaveLength(20);
+    expect(LESSONS.every((l) => l.trackId === TRACK_ID)).toBe(true);
+    const outline = courseOutline();
+    expect(outline.trackId).toBe(TRACK_ID);
+    expect(outline.units.map((u) => u.lessonId)).toEqual(LESSON_IDS);
+    expect(outline.availableLessons).toEqual(LESSON_IDS);
+    expect(outline.units.every((u) => u.episode === null)).toBe(true);
   });
 
-  it("matches the official episode titles", () => {
-    expect(UNITS.flatMap((u) => (u.episode ? [u.episode.title] : []))).toEqual([
-      "Monotone/Colorful", "Friend A", "Inside Spring", "The Journey", "Cloudy Skies", "On the Way Home", "The Shadow Whispers", "Let It Ring",
-      "Resonance", "The Scenery I Shared With You", "Light of Life", "Twinkle Little Star", "Love's Sorrow", "Footsteps", "Liar", "Two of a Kind",
-      "Twilight", "Hearts Come Together", "Goodbye, Hero", "Hand in Hand", "Snow", "Spring Wind",
-    ]);
+  it("teaches hiragana before katakana, and both before any grammar unit", () => {
+    expect(LESSONS.slice(0, 6).every((l) => l.title.startsWith("Hiragana"))).toBe(true);
+    expect(LESSONS.slice(6, 8).every((l) => l.title.startsWith("Katakana"))).toBe(true);
+    expect(LESSONS.findIndex((l) => l.kind === "study")).toBe(8);
   });
-});
 
-describe("N5 study track map", () => {
-  it("has ordered, anime-free units ending in a final", () => {
-    expect(STUDY.length).toBe(STUDY_UNITS.length);
-    expect(STUDY.length).toBeGreaterThanOrEqual(15);
-    expect(STUDY.map((l) => l.unit)).toEqual(Array.from({ length: STUDY.length }, (_, i) => i + 1));
-    expect(STUDY.map((l) => l.id)).toEqual(STUDY.map((l) => `n5-study-u${String(l.unit).padStart(2, "0")}`));
-    expect(STUDY.every((l) => l.episode === null && l.episodeId === null)).toBe(true);
-    expect(STUDY.slice(0, -1).every((l) => l.kind === "study")).toBe(true);
-    expect(STUDY.at(-1)!.kind).toBe("final");
-    expect(courseOutline(STUDY_TRACK_ID).units.map((u) => u.lessonId)).toEqual(STUDY.map((l) => l.id));
-    expect(courseOutline(STUDY_TRACK_ID).availableLessons).toEqual(STUDY.map((l) => l.id));
+  it("reads only kana already taught in units 1 to 5", () => {
+    const learned = new Set<string>();
+    for (const [index, unit] of STUDY_UNITS.slice(0, 5).entries()) {
+      for (const note of unit.notes ?? []) for (const row of note.table?.rows ?? []) for (const cell of row) for (const c of cell) if (KANA.test(c)) learned.add(c);
+      for (const [src] of unit.vocabulary) if ([...src].length === 1) learned.add(src);
+      const japanese = [
+        ...unit.vocabulary.map(([src]) => src), ...unit.grammar.flatMap((g) => g.examples.map(([src]) => src)),
+        ...unit.questions.flatMap((q) => [...(q.ja ? [q.ja] : []), ...(q.audio ? [q.audio] : []), ...(q.en ? [] : q.choices)]),
+      ];
+      for (const text of japanese) for (const c of text) if (KANA.test(c)) expect(learned.has(c), `unit ${index + 1}: ${c} in ${text}`).toBe(true);
+    }
   });
-  it("keeps lesson, objective and grammar ids unique across both tracks", () => {
+
+  it("keeps lesson, objective and grammar ids unique, and links lessons in order", () => {
     expect(new Set(LESSON_IDS).size).toBe(LESSONS.length);
     const grammar = LESSONS.flatMap((l) => l.grammar.map((g) => g.id));
     expect(new Set(grammar).size).toBe(grammar.length);
-    for (const lesson of STUDY) for (const q of lesson.questions) expect(q.objectiveId).toMatch(/^s\d\d-/);
-  });
-  it("links each study lesson only to its neighbours in the same track", () => {
-    STUDY.forEach((lesson, i) => {
+    for (const lesson of LESSONS) for (const q of lesson.questions) expect(q.objectiveId).toMatch(/^s\d\d-/);
+    LESSONS.forEach((lesson, i) => {
       const pub = publicLesson(lesson, "romaji");
-      expect(pub.previousLessonId).toBe(STUDY[i - 1]?.id ?? null);
-      expect(pub.nextLessonId).toBe(STUDY[i + 1]?.id ?? null);
-      expect(pub.watchLinks).toEqual([]);
-      expect(pub.summary).toBeNull();
+      expect(pub.previousLessonId).toBe(LESSONS[i - 1]?.id ?? null);
+      expect(pub.nextLessonId).toBe(LESSONS[i + 1]?.id ?? null);
+      expect(pub).toMatchObject({ episodeId: null, episode: null, watchLinks: [], summary: null, summarySource: null });
     });
-    expect(publicLesson(YLIA.at(-1)!, "romaji").nextLessonId).toBeNull();
   });
 });
 
@@ -69,41 +64,28 @@ describe.each(LESSONS.map((l) => [l.id, l] as const))("lesson %s", (_id, lesson)
   const choices = lesson.questions.filter((q) => q.kind === "choice");
   const writing = lesson.questions.filter((q) => q.kind === "production");
 
-  it.runIf(lesson.trackId === STUDY_TRACK_ID)("has detailed notes and more practice than an episode unit", () => {
+  it("has the planned amount of teaching and assessment for its kind", () => {
     expect(lesson.notes.length).toBeGreaterThanOrEqual(1);
     for (const note of lesson.notes) expect(note.body.length + (note.table ? 1 : 0)).toBeGreaterThanOrEqual(1);
-    expect(lesson.vocabulary.length).toBeGreaterThanOrEqual(10);
-    expect(lesson.vocabulary.length).toBeLessThanOrEqual(16);
-    expect(lesson.grammar.length).toBeGreaterThanOrEqual(2);
-    expect(lesson.grammar.length).toBeLessThanOrEqual(4);
     for (const g of lesson.grammar) expect(g.examples.length).toBeGreaterThanOrEqual(2);
-    expect(lesson.dialogue.length).toBeGreaterThanOrEqual(4);
-    expect(lesson.dialogue.length).toBeLessThanOrEqual(6);
-    expect(choices).toHaveLength(lesson.kind === "final" ? 20 : 12);
-    expect(writing).toHaveLength(lesson.kind === "final" ? 3 : 2);
-    expect(lesson.speaking.prompts.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it.runIf(lesson.trackId === TRACK_ID)("has the planned amount of teaching and assessment", () => {
-    expect(lesson.vocabulary.length).toBeGreaterThanOrEqual(8);
-    expect(lesson.vocabulary.length).toBeLessThanOrEqual(12);
     expect(lesson.grammar.length).toBeGreaterThanOrEqual(1);
-    expect(lesson.grammar.length).toBeLessThanOrEqual(2);
-    for (const g of lesson.grammar) expect(g.examples.length).toBeGreaterThanOrEqual(2);
-    expect(lesson.dialogue.length).toBeGreaterThanOrEqual(4);
-    expect(lesson.dialogue.length).toBeLessThanOrEqual(6);
-    expect(choices).toHaveLength(lesson.kind === "final" ? 20 : lesson.kind === "study" ? 12 : 8);
-    expect(writing).toHaveLength(lesson.kind === "final" ? 3 : 2);
-    if (lesson.kind === "episode") {
-      for (const skill of ["vocabulary", "grammar", "reading", "listening"]) expect(choices.some((q) => q.skill === skill)).toBe(true);
-      expect(lesson.episode!.summary.length).toBeGreaterThan(80);
+    expect(lesson.grammar.length).toBeLessThanOrEqual(4);
+    expect(lesson.vocabulary.length).toBeGreaterThanOrEqual(10);
+    expect(lesson.vocabulary.length).toBeLessThanOrEqual(30);
+    expect(choices).toHaveLength(lesson.kind === "final" ? 20 : 12);
+    expect(writing).toHaveLength(lesson.kind === "final" ? 3 : lesson.kind === "kana" ? 0 : 2);
+    if (lesson.kind === "study" || lesson.kind === "final") {
+      expect(lesson.dialogue.length).toBeGreaterThanOrEqual(4);
+      expect(lesson.dialogue.length).toBeLessThanOrEqual(6);
+      expect(lesson.speaking.prompts.length).toBeGreaterThanOrEqual(2);
     }
-    expect(lesson.speaking.prompts.length).toBeGreaterThanOrEqual(2);
+    if (lesson.kind === "kanji") for (const v of lesson.vocabulary) expect(v.text.kana).toMatch(/^[一-鿿]+$/);
   });
 
   it("has unique ids and exactly one correct, distinct choice per question", () => {
     expect(new Set(lesson.questions.map((q) => q.id)).size).toBe(lesson.questions.length);
     expect(new Set(lesson.vocabulary.map((v) => v.id)).size).toBe(lesson.vocabulary.length);
+    expect(lesson.vocabulary.every((v) => v.id.length > 0)).toBe(true);
     for (const q of choices) {
       expect(q.choices).toHaveLength(3);
       expect(q.choices.map((c) => c.id)).toEqual(["a", "b", "c"]);
@@ -119,35 +101,41 @@ describe.each(LESSONS.map((l) => [l.id, l] as const))("lesson %s", (_id, lesson)
     expect(new Set(choices.map((q) => q.correctOption)).size).toBeGreaterThan(1);
   });
 
-  it.each(["romaji", "kana"] as const)("keeps every learner-facing string in %s, with no kanji", (script) => {
+  it.runIf(lesson.kind === "kana")("shows kana in both display settings, with no kanji", () => {
+    const romaji = publicLesson(lesson, "romaji");
+    const kana = publicLesson(lesson, "kana");
+    expect({ ...romaji, script: "kana" }).toEqual(kana);
+    expect(JSON.stringify(kana)).not.toMatch(KANJI);
+    for (const text of [...kana.vocabulary.map((v) => v.reading), ...kana.dialogue.map((d) => d.text), ...kana.grammar.flatMap((g) => g.examples.map((e) => e.text))])
+      expect(validScript(text, "kana"), text).toBe(true);
+  });
+
+  it.runIf(lesson.kind !== "kana").each(["romaji", "kana"] as const)("keeps learner-facing Japanese in %s and English free of the other script", (script) => {
     const pub = publicLesson(lesson, script);
     const japanese = [
-      ...pub.vocabulary.map((v) => v.reading), ...pub.grammar.flatMap((g) => [g.example, ...g.examples.map((e) => e.text)]),
-      ...pub.dialogue.map((d) => d.text), pub.speaking.opener.text,
+      ...(lesson.kind === "kanji" ? [] : pub.vocabulary.map((v) => v.reading)), ...pub.grammar.flatMap((g) => [g.example, ...g.examples.map((e) => e.text)]),
+      ...pub.dialogue.map((d) => d.text), pub.speaking.opener.text, ...(pub.notes ?? []).flatMap((n) => n.examples.map((e) => e.text)),
       ...pub.questions.flatMap((q) => [...(q.text ? [q.text] : []), ...(q.choiceLanguage === "ja" ? q.choices!.map((c) => c.text) : [])]),
       ...lesson.questions.flatMap((q) => (q.kind === "production" ? q.references.map((r) => r[script]) : q.transcript ? [q.transcript[script]] : [])),
-      ...(pub.notes ?? []).flatMap((n) => n.examples.map((e) => e.text)),
     ];
     for (const text of japanese) expect(validScript(text, script), text).toBe(true);
     const english = [
-      pub.title, pub.canDo, pub.hook, pub.summary ?? "", pub.speaking.goal, ...pub.speaking.prompts, pub.speaking.opener.english,
+      pub.title, pub.canDo, pub.hook, pub.speaking.goal, ...pub.speaking.prompts, pub.speaking.opener.english,
       ...pub.vocabulary.map((v) => v.meaning), ...pub.grammar.flatMap((g) => [g.title, g.explanation, ...g.examples.map((e) => e.english)]),
       ...pub.dialogue.map((d) => d.english), ...pub.questions.map((q) => q.prompt),
       ...pub.questions.flatMap((q) => (q.choiceLanguage === "en" ? q.choices!.map((c) => c.text) : [])),
       ...lesson.questions.flatMap((q) => (q.kind === "choice" ? [q.explanation[script]] : [])),
       ...(pub.notes ?? []).flatMap((n) => [n.heading, ...n.body, ...(n.table ? [...n.table.head, ...n.table.rows.flat()] : []), ...(n.trap ? [n.trap] : []), ...n.examples.map((e) => e.english)]),
     ];
+    // Kanji units and the mock test kanji in English-side text; everything else is kanji-free.
+    const kanjiAllowed = lesson.kind === "kanji" || lesson.kind === "final";
     const romajiWords = courseRomajiWords();
     for (const text of english) {
-      expect(KANJI.test(text), text).toBe(false);
+      if (!kanjiAllowed) expect(KANJI.test(text), text).toBe(false);
       if (script === "romaji") expect(KANA.test(text), text).toBe(false);
-      else {
-        // Kana mode may contain kana and English, but never the course's own romaji words.
-        const leaked = text.toLowerCase().split(/[^a-z']+/).filter((w) => romajiWords.has(w));
-        expect(leaked, text).toEqual([]);
-      }
+      else expect(text.toLowerCase().split(/[^a-z']+/).filter((w) => romajiWords.has(w)), text).toEqual([]);
     }
-    expect(JSON.stringify(pub)).not.toMatch(KANJI);
+    if (!kanjiAllowed) expect(JSON.stringify(pub)).not.toMatch(KANJI);
   });
 });
 
@@ -179,7 +167,11 @@ describe("audio clips", () => {
     }
   });
 
-  it("speaks the same kana the learner reads", () => {
-    expect(CLIPS.get(LESSONS[0].vocabulary[0].audio)).toBe(render("はじめまして").kana);
+  it("speaks the same kana the learner reads, and a kanji card speaks its reading", () => {
+    expect(CLIPS.get(LESSONS[0].vocabulary[0].audio)).toBe(render("あ").kana);
+    const kanji = LESSONS.find((l) => l.kind === "kanji")!.vocabulary[0];
+    expect(kanji.text.kana).toBe("一");
+    expect(CLIPS.get(kanji.audio)).toBe("いち");
+    expect(kanji.meaning).toEqual({ romaji: "one · ichi", kana: "one · いち" });
   });
 });

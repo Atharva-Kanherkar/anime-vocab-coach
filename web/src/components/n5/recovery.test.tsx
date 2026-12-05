@@ -13,14 +13,14 @@ vi.mock("./common", async (original) => ({
 vi.mock("./guide", async (original) => ({ ...(await original<typeof import("./guide")>()), guideSeen: () => true }));
 import { CourseHub } from "./hub";
 import { CourseLesson } from "./lesson";
-const trackId = "your-lie-in-april-2014";
-const lessonId = "your-lie-in-april-u01";
-const units = [{ id: "unit-1", number: 1, title: "Greet and introduce yourself", status: "unreviewed_preview", lessonId, kind: "episode", episode: { number: 1, title: "Monotone/Colorful" } }];
+const trackId = "n5-study";
+const lessonId = "n5-study-u01";
+const units = [{ id: "unit-1", number: 1, title: "Hiragana 1", status: "unreviewed_preview", lessonId, kind: "kana", episode: null }];
 beforeEach(() => { sessionStorage.clear(); vi.clearAllMocks(); });
 afterEach(cleanup);
 it("reconciles the original script after the opposite enrolment committed but its response was lost", async () => {
   api.data = {
-    catalog: { tracks: [{ id: trackId, status: "unreviewed_preview", title: "Your Lie in April" }] },
+    catalog: { tracks: [{ id: trackId, status: "unreviewed_preview", title: "JLPT N5" }] },
     course: { availableLessons: [lessonId], units },
     progress: { enrolment: { trackId, script: "romaji" }, attempts: [], lessons: [], nextLessonId: lessonId },
   };
@@ -43,21 +43,23 @@ it("reconciles the original script after the opposite enrolment committed but it
   expect(api.request.mock.calls[0][1].idempotencyKey).not.toBe(api.request.mock.calls[1][1].idempotencyKey);
 });
 it("never recovers a lost start receipt from another script", async () => {
+  // A passed unit opens on Practice.
+  const passed = { lessonId, status: "passed", bestPercent: 100, watched: false, speaking: "not_started", heard: [] };
   const lesson = (script: N5Script): N5Lesson => ({
-    apiVersion: 1, id: lessonId, episodeId: "episode-1", courseId: "n5", contentVersion: "course-1", script, trackId, unit: 1, kind: "episode",
-    title: "Greet", episode: { number: 1, title: "Monotone/Colorful" }, hook: "Listen", status: "unreviewed_preview", canDo: "Introduce yourself",
+    apiVersion: 1, id: lessonId, episodeId: null, courseId: "n5", contentVersion: "course-2", script, trackId, unit: 1, kind: "kana",
+    title: "Hiragana 1", episode: null, hook: "Learn the kana", status: "unreviewed_preview", canDo: "Introduce yourself",
     summary: "", summarySource: null, vocabulary: [], grammar: [], dialogue: [], watchLinks: [], questions: [],
     speaking: { goal: "Introduce yourself", opener: { text: "hajimemashite", english: "Nice to meet you", audio: "0000000000000000" }, prompts: [] },
     previousLessonId: null, nextLessonId: null,
   });
-  api.data = { lesson: lesson("romaji"), watched: true, active: [], status: null, completed: [] };
+  api.data = { lesson: lesson("romaji"), active: [], status: passed, completed: [] };
   api.request.mockRejectedValueOnce(new TypeError("Lost start response"));
   const view = render(<CourseLesson lessonId={lessonId} ownerId="alice" />);
   fireEvent.click(screen.getByRole("button", { name: "Begin practice" }));
   await screen.findByRole("alert");
   const first = api.request.mock.calls[0][1];
   view.unmount();
-  api.data = { lesson: lesson("kana"), watched: true, active: [], status: null, completed: [] };
+  api.data = { lesson: lesson("kana"), active: [], status: passed, completed: [] };
   api.request.mockResolvedValueOnce({ id: "kana-attempt", script: "kana" });
   render(<CourseLesson lessonId={lessonId} ownerId="alice" />);
   fireEvent.click(screen.getByRole("button", { name: "Begin practice" }));
@@ -70,7 +72,7 @@ it("never recovers a lost start receipt from another script", async () => {
 
 it("reconciles an unchanged selection when another tab has changed the server enrolment", async () => {
   api.data = {
-    catalog: { tracks: [{ id: trackId, status: "unreviewed_preview", title: "Your Lie in April" }] },
+    catalog: { tracks: [{ id: trackId, status: "unreviewed_preview", title: "JLPT N5" }] },
     course: { availableLessons: [lessonId], units },
     progress: { enrolment: { trackId, script: "romaji" }, attempts: [], lessons: [], nextLessonId: lessonId },
   };
@@ -83,4 +85,25 @@ it("reconciles an unchanged selection when another tab has changed the server en
   fireEvent.click(screen.getByRole("button", { name: "Continue: Unit 1" }));
   await waitFor(() => expect(api.push).toHaveBeenCalledWith(`/app/n5/lessons/${lessonId}?script=romaji`));
   expect(serverScript).toBe("romaji");
+});
+
+it("hides unfinished attempts on lessons that are no longer in the course", async () => {
+  api.data = {
+    catalog: { tracks: [{ id: trackId, status: "unreviewed_preview", title: "JLPT N5" }] },
+    course: { availableLessons: [lessonId], units },
+    progress: {
+      enrolment: { trackId, script: "kana" },
+      attempts: [
+        { id: "old-anime-attempt", lessonId: "your-lie-in-april-u04", status: "active", script: "romaji", result: null },
+        { id: "kana-attempt", lessonId, status: "active", script: "kana", result: null },
+      ],
+      lessons: [],
+      nextLessonId: lessonId,
+    },
+  };
+  render(<CourseHub />);
+  await screen.findByRole("button", { name: "Continue: Unit 1" });
+  const resume = screen.getAllByRole("link", { name: /Resume unfinished/ });
+  expect(resume).toHaveLength(1);
+  expect(resume[0].getAttribute("href")).toBe("/app/n5/attempts/kana-attempt");
 });

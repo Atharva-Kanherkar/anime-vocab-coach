@@ -21,9 +21,9 @@ function markGuideSeen() {
   }
 }
 
-const STEP_ICON: Record<StepId, IconName> = { learn: "book", drill: "bolt", watch: "film", practice: "clipboard", speak: "mic" };
-const ORDER: StepId[] = ["learn", "drill", "watch", "practice", "speak"];
-const SLIDES = ["Welcome", "Japanese display", "The five steps", "Watching", "Passing"] as const;
+const STEP_ICON: Record<StepId, IconName> = { learn: "book", drill: "bolt", practice: "clipboard", speak: "mic" };
+const ORDER: StepId[] = ["learn", "drill", "practice", "speak"];
+const SLIDES = ["Welcome", "Japanese display", "The steps", "Kana first", "Passing"] as const;
 
 /**
  * The course guide: a short tour shown once on the course home, and any time from
@@ -102,27 +102,27 @@ export function CourseGuide({
             <h2 id="n5-guide-title" ref={heading} tabIndex={-1}>
               Welcome to your Japanese course
             </h2>
-            <p className="n5-guide-lead">You&apos;ll learn beginner Japanese through Your Lie in April, one episode at a time. You don&apos;t need to know any Japanese to start.</p>
+            <p className="n5-guide-lead">You&apos;ll learn JLPT N5 Japanese from the start: the two kana alphabets first, then grammar and words, the N5 kanji, and a mock test.</p>
             <ul className="n5-guide-facts">
               <li>
                 <Icon name="layers" size={18} />
                 <span>
-                  <strong>24 units in 4 sections</strong>
-                  <small>From introductions to real conversations, at JLPT N5 level.</small>
+                  <strong>34 units in 5 sections</strong>
+                  <small>Kana, core grammar and words, saying more, kanji, and the exam.</small>
                 </span>
               </li>
               <li>
-                <Icon name="film" size={18} />
+                <Icon name="type" size={18} />
                 <span>
-                  <strong>One unit per episode</strong>
-                  <small>22 episode units, plus a checkpoint and a season final.</small>
+                  <strong>Kana first</strong>
+                  <small>Units 1 to 8 teach hiragana and katakana by reading words you already know.</small>
                 </span>
               </li>
               <li>
                 <Icon name="clock" size={18} />
                 <span>
-                  <strong>About 30 minutes of study per unit</strong>
-                  <small>Plus the episode itself. Do one unit a day, or at your own pace.</small>
+                  <strong>About 30 minutes per unit</strong>
+                  <small>Do one unit a day, or at your own pace.</small>
                 </span>
               </li>
             </ul>
@@ -144,7 +144,7 @@ export function CourseGuide({
                     <span data-owned-japanese lang={s === "kana" ? "ja" : undefined} className="n5-guide-sample">
                       {s === "romaji" ? "konnichiwa" : "こんにちは"}
                     </span>
-                    <small>{s === "romaji" ? "Japanese in Latin letters. Best if you can't read Japanese yet." : "Hiragana and katakana. Best if you already know them, or want to learn them now."}</small>
+                    <small>{s === "romaji" ? "Japanese in Latin letters. The kana units still show kana." : "Hiragana and katakana. The goal once you've done units 1 to 8."}</small>
                   </label>
                 ))}
               </fieldset>
@@ -157,7 +157,7 @@ export function CourseGuide({
         {index === 2 && (
           <>
             <h2 id="n5-guide-title" ref={heading} tabIndex={-1}>
-              Every unit has five steps
+              Every unit has up to four steps
             </h2>
             <p className="n5-guide-lead">Follow them in order. The steps build on each other, but nothing is locked.</p>
             <ol className="n5-guide-steps">
@@ -175,20 +175,20 @@ export function CourseGuide({
                 </li>
               ))}
             </ol>
-            <p className="n5-muted">The checkpoint and the season final have no episode, so they skip Watch.</p>
+            <p className="n5-muted">Kana and kanji units skip Speak.</p>
           </>
         )}
         {index === 3 && (
           <>
             <h2 id="n5-guide-title" ref={heading} tabIndex={-1}>
-              Watching the episodes
+              Hiragana first, then everything else
             </h2>
-            <p className="n5-guide-lead">The course doesn&apos;t include the show itself. Each unit links to official services that stream the episode.</p>
+            <p className="n5-guide-lead">The JLPT is printed in kana and kanji, so the scripts come before anything else.</p>
             <ul className="n5-guide-list">
-              <li>Links include Netflix, U-NEXT, Crunchyroll, Prime Video and Hulu, with services in your region listed first.</li>
-              <li>You&apos;ll need your own subscription. Availability depends on your country.</li>
-              <li>Watch with Japanese audio. Subtitles in your language are fine; listen for the words you just learned.</li>
-              <li>Afterwards, mark it watched and read the short recap before Practice.</li>
+              <li>Units 1 to 6 teach hiragana and units 7 and 8 katakana. The reading practice uses words you already know, so the only new thing is the script.</li>
+              <li>Kana units always show kana, even if you chose romaji.</li>
+              <li>After unit 8, switch the display to Kana. Typed answers then need a Japanese keyboard: on a Mac, add the Japanese Romaji input and type ka to get か.</li>
+              <li>Units 27 to 31 teach the N5 kanji; units 32 to 34 are reading, listening and a mock test.</li>
             </ul>
           </>
         )}
@@ -210,7 +210,7 @@ export function CourseGuide({
             </ul>
             <div className="n5-guide-first">
               <span className="n5-eyebrow">Your first session</span>
-              <p>Start with Unit 1: Learn and Drill take about 12 minutes. Then watch episode 1 when you have time, and come back for Practice and Speak.</p>
+              <p>Start with Unit 1: Learn, Drill and Practice take about 20 minutes. Run the Drill again the next day before Unit 2.</p>
             </div>
           </>
         )}

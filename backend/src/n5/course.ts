@@ -1,26 +1,17 @@
 import type { N5Course, N5Lesson, N5Script, N5Skill, N5Text } from "../../../shared/n5/contracts";
-import { UNITS, type UnitSource } from "./curriculum";
+import type { UnitSource } from "./curriculum";
 import { STUDY_UNITS } from "./study";
 import { clipId, render, renderInline, speechText } from "./text";
-import { watchLinks } from "./watch";
 
 export const COURSE_ID = "n5-foundations";
-export const CONTENT_VERSION = "course-1";
-export const TRACK_ID = "your-lie-in-april-2014";
-export const TRACK_SLUG = "your-lie-in-april";
-/** The anime-free track: the same course, taught as plain N5 study units. */
-export const STUDY_TRACK_ID = "n5-study";
-export const TRACK_IDS = [TRACK_ID, STUDY_TRACK_ID] as const;
+/** course-2: one anime-free course, kana first. Attempts on course-1 content are retired. */
+export const CONTENT_VERSION = "course-2";
+/** The one course. Its id predates the anime track's removal and stays for stored enrolments. */
+export const TRACK_ID = "n5-study";
+export const TRACK_IDS = [TRACK_ID] as const;
 export type TrackId = (typeof TRACK_IDS)[number];
-const SLUGS: Record<TrackId, string> = { [TRACK_ID]: TRACK_SLUG, [STUDY_TRACK_ID]: STUDY_TRACK_ID };
 export const TRACKS = [
-  { id: TRACK_ID, title: "Your Lie in April", adaptation: "2014 TV", season: "1", status: "unreviewed_preview" },
-  { id: STUDY_TRACK_ID, title: "N5 Study", adaptation: "No anime", season: "1", status: "unreviewed_preview" },
-  { id: "spy-x-family-2022", title: "SPY x FAMILY", adaptation: "2022 TV", season: "1", status: "planned" },
-  { id: "bocchi-the-rock-2022", title: "BOCCHI THE ROCK!", adaptation: "2022 TV", season: "1", status: "planned" },
-  { id: "laid-back-camp-2018", title: "Laid-Back Camp", adaptation: "2018 TV", season: "1", status: "planned" },
-  { id: "haikyu-2014", title: "Haikyu!!", adaptation: "2014 TV", season: "1", status: "planned" },
-  { id: "fruits-basket-2019", title: "Fruits Basket", adaptation: "2019 TV", season: "1", status: "planned" },
+  { id: TRACK_ID, title: "JLPT N5", adaptation: "Course", season: "1", status: "unreviewed_preview" },
 ] as const;
 
 /** Rendered Japanese with its audio clip. */
@@ -41,8 +32,8 @@ export interface PrivateNote {
 export interface PrivateLesson {
   id: string; trackId: TrackId; unit: number; kind: UnitSource["kind"]; title: string; canDo: Inline;
   notes: PrivateNote[];
-  episodeId: string | null; episode: (Omit<NonNullable<UnitSource["episode"]>, "hook"> & { hook: Inline }) | null;
-  vocabulary: { id: string; text: N5Text; meaning: string; audio: string }[];
+  /** Kanji units show the kanji as text and add the reading to the meaning. */
+  vocabulary: { id: string; text: N5Text; meaning: Inline; audio: string }[];
   grammar: { id: string; title: Inline; explanation: Inline; examples: (Spoken & { english: string })[] }[];
   dialogue: (Spoken & { speaker: "A" | "B"; english: string })[];
   questions: PrivateQuestion[];
@@ -50,8 +41,7 @@ export interface PrivateLesson {
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
-export const lessonIdFor = (unit: number, track: TrackId = TRACK_ID) => `${SLUGS[track]}-u${pad(unit)}`;
-export const episodeIdFor = (episode: number) => `${TRACK_ID}-s1-e${pad(episode)}`;
+export const lessonIdFor = (unit: number) => `${TRACK_ID}-u${pad(unit)}`;
 
 /** clip id → kana spoken by text-to-speech. Only registered clips can ever be synthesised. */
 export const CLIPS = new Map<string, string>();
@@ -77,91 +67,97 @@ function shuffle<T>(items: T[], seed: string): T[] {
   return out;
 }
 
-function build(unit: UnitSource, trackId: TrackId): PrivateLesson {
-  const id = lessonIdFor(unit.unit, trackId);
-  // Objective and grammar ids stay unique across tracks: u01 is Your Lie in April, s01 the study track.
-  const u = `${trackId === TRACK_ID ? "u" : "s"}${pad(unit.unit)}`;
+function build(unit: UnitSource, index: number): PrivateLesson {
+  const number = index + 1;
+  const id = lessonIdFor(number);
+  const u = `s${pad(number)}`;
+  // A kana unit teaches the script itself, so every field shows kana whatever the display setting.
+  const ja = (text: N5Text): N5Text => (unit.kind === "kana" ? { romaji: text.kana, kana: text.kana } : text);
+  const inline = (text: string) => ja(renderInline(text));
+  const said = (src: string, seed?: string): Spoken => { const s = spoken(src, seed); return { ...s, text: ja(s.text) }; };
   const questions: PrivateQuestion[] = unit.questions.map((q) => {
-    const order = shuffle(q.choices.map((choice, index) => ({ choice, index })), `${id}:${q.id}`);
-    const choices = order.map((entry, index) => ({
-      id: "abcd"[index],
-      text: q.en ? { romaji: entry.choice, kana: entry.choice } : render(entry.choice),
-      correct: entry.index === 0,
+    const order = shuffle(q.choices.map((choice, i) => ({ choice, i })), `${id}:${q.id}`);
+    const choices = order.map((entry, i) => ({
+      id: "abcd"[i],
+      text: q.en ? { romaji: entry.choice, kana: entry.choice } : ja(render(entry.choice)),
+      correct: entry.i === 0,
     }));
     // Listening clips are salted per question, so their ids never match a vocabulary clip.
-    const audio = q.audio ? spoken(q.audio, `listen:${id}:${q.id}:${q.audio}`) : undefined;
+    const audio = q.audio ? said(q.audio, `listen:${id}:${q.id}:${q.audio}`) : undefined;
     return {
-      id: q.id, kind: "choice", skill: q.skill, objectiveId: q.objective ?? `${u}-${q.skill}`, prompt: renderInline(q.prompt),
-      ...(q.ja ? { text: render(q.ja) } : {}),
+      id: q.id, kind: "choice", skill: q.skill, objectiveId: q.objective ?? `${u}-${q.skill}`, prompt: inline(q.prompt),
+      ...(q.ja ? { text: ja(render(q.ja)) } : {}),
       ...(audio ? { audio: audio.audio, transcript: audio.text } : {}),
       choiceLanguage: q.en ? "en" : "ja",
       choices: choices.map(({ id: choiceId, text }) => ({ id: choiceId, text })),
       correctOption: choices.find((c) => c.correct)!.id,
-      explanation: renderInline(q.explain),
+      explanation: inline(q.explain),
     } satisfies PrivateChoice;
   });
   for (const w of unit.writing) {
-    questions.push({ id: w.id, kind: "production", skill: "writing", objectiveId: w.objective ?? `${u}-writing`, prompt: renderInline(w.prompt), references: w.references.map(render) });
+    questions.push({ id: w.id, kind: "production", skill: "writing", objectiveId: w.objective ?? `${u}-writing`, prompt: inline(w.prompt), references: w.references.map((r) => ja(render(r))) });
   }
   return {
-    id, trackId, unit: unit.unit, kind: unit.kind, title: unit.title, canDo: renderInline(unit.canDo),
+    id, trackId: TRACK_ID, unit: number, kind: unit.kind, title: unit.title, canDo: inline(unit.canDo),
     notes: (unit.notes ?? []).map((n) => ({
-      heading: renderInline(n.heading), body: n.body.map(renderInline),
-      ...(n.table ? { table: { head: n.table.head.map(renderInline), rows: n.table.rows.map((row) => row.map(renderInline)) } } : {}),
-      examples: (n.examples ?? []).map(([src, english]) => ({ ...spoken(src), english })),
-      ...(n.trap ? { trap: renderInline(n.trap) } : {}),
+      heading: inline(n.heading), body: n.body.map(inline),
+      ...(n.table ? { table: { head: n.table.head.map(inline), rows: n.table.rows.map((row) => row.map(inline)) } } : {}),
+      examples: (n.examples ?? []).map(([src, english]) => ({ ...said(src), english })),
+      ...(n.trap ? { trap: inline(n.trap) } : {}),
     })),
-    episodeId: unit.episode ? episodeIdFor(unit.episode.number) : null,
-    episode: unit.episode ? { ...unit.episode, hook: renderInline(unit.episode.hook) } : null,
-    vocabulary: unit.vocabulary.map(([src, meaning]) => { const s = spoken(src); return { id: slug(s.text.romaji), text: s.text, meaning, audio: s.audio }; }),
-    grammar: unit.grammar.map((g, index) => ({ id: `${u}-g${index + 1}`, title: renderInline(g.title), explanation: renderInline(g.explanation),
-      examples: g.examples.map(([src, english]) => ({ ...spoken(src), english })) })),
-    dialogue: unit.dialogue.map(([speaker, src, english]) => ({ ...spoken(src), speaker, english })),
+    vocabulary: unit.vocabulary.map(([src, meaning, written], i, all) => {
+      const s = spoken(src);
+      // Ids come from the real romaji, even where the card shows kana or kanji. Two cards can
+      // romanise alike (ハ as a particle-like は reads wa, as does ワ); the later one gets a suffix.
+      const romaji = slug(s.text.romaji);
+      const clash = all.slice(0, i).some(([other]) => slug(render(other).romaji) === romaji);
+      const base = { id: clash ? `${romaji}-${i + 1}` : romaji, audio: s.audio };
+      if (written) return { ...base, text: { romaji: written, kana: written }, meaning: { romaji: `${meaning} · ${s.text.romaji}`, kana: `${meaning} · ${s.text.kana}` } };
+      return { ...base, text: ja(s.text), meaning: { romaji: meaning, kana: meaning } };
+    }),
+    grammar: unit.grammar.map((g, i) => ({ id: `${u}-g${i + 1}`, title: inline(g.title), explanation: inline(g.explanation),
+      examples: g.examples.map(([src, english]) => ({ ...said(src), english })) })),
+    dialogue: unit.dialogue.map(([speaker, src, english]) => ({ ...said(src), speaker, english })),
     questions,
-    speaking: { goal: renderInline(unit.speaking.goal), opener: { ...spoken(unit.speaking.opener[0]), english: unit.speaking.opener[1] }, prompts: unit.speaking.prompts.map(renderInline), casual: unit.speaking.casual ?? false },
+    speaking: { goal: inline(unit.speaking.goal), opener: { ...said(unit.speaking.opener[0]), english: unit.speaking.opener[1] }, prompts: unit.speaking.prompts.map(inline), casual: unit.speaking.casual ?? false },
   };
 }
 
-export const LESSONS: readonly PrivateLesson[] = [...UNITS.map((u) => build(u, TRACK_ID)), ...STUDY_UNITS.map((u) => build(u, STUDY_TRACK_ID))];
+export const LESSONS: readonly PrivateLesson[] = STUDY_UNITS.map(build);
 export const LESSON_IDS = LESSONS.map((lesson) => lesson.id) as [string, ...string[]];
-export const EPISODE_IDS = LESSONS.flatMap((lesson) => (lesson.episodeId ? [lesson.episodeId] : [])) as [string, ...string[]];
 const BY_ID = new Map(LESSONS.map((lesson) => [lesson.id, lesson]));
 export const MAX_QUESTIONS = Math.max(...LESSONS.map((lesson) => lesson.questions.length));
 
 export function lessonById(id: string): PrivateLesson | undefined { return BY_ID.get(id); }
 export function isTrack(id: string | null | undefined): id is TrackId { return (TRACK_IDS as readonly string[]).includes(id ?? ""); }
-export function trackLessons(trackId: TrackId): readonly PrivateLesson[] { return LESSONS.filter((lesson) => lesson.trackId === trackId); }
 
-export function courseOutline(trackId: TrackId = TRACK_ID): N5Course {
-  const lessons = trackLessons(trackId);
+export function courseOutline(): N5Course {
   return {
-    apiVersion: 1, courseId: COURSE_ID, contentVersion: CONTENT_VERSION, trackId,
-    units: lessons.map((lesson) => ({
-      id: `unit-${lesson.unit}`, number: lesson.unit, title: lesson.title, status: "unreviewed_preview", lessonId: lesson.id, kind: lesson.kind,
-      episode: lesson.episode ? { number: lesson.episode.number, title: lesson.episode.title } : null,
+    apiVersion: 1, courseId: COURSE_ID, contentVersion: CONTENT_VERSION, trackId: TRACK_ID,
+    units: LESSONS.map((lesson) => ({
+      id: `unit-${lesson.unit}`, number: lesson.unit, title: lesson.title, status: "unreviewed_preview", lessonId: lesson.id, kind: lesson.kind, episode: null,
     })),
     limitation: "Unreviewed practice course. Results are practice evidence, not a JLPT score or pass prediction.",
-    availableLessons: lessons.map((lesson) => lesson.id),
+    availableLessons: [...LESSON_IDS],
   };
 }
 
-function hookFor(lesson: PrivateLesson, script: N5Script): string {
-  if (lesson.episode) return lesson.episode.hook[script];
-  if (lesson.trackId === STUDY_TRACK_ID) return lesson.kind === "final" ? "The last unit: a mock of every part of the N5 test." : "A study unit: notes, words, grammar, practice and speaking.";
-  return lesson.kind === "final" ? "No episode for this unit: it's your season final." : "No episode for this unit: it's a study and checkpoint unit.";
-}
+const HOOKS: Record<UnitSource["kind"], string> = {
+  kana: "A script unit: learn the kana, drill them, then practise reading.",
+  study: "Notes, words, grammar, practice and speaking.",
+  kanji: "A kanji unit: learn the kanji, drill them, then practise the JLPT kanji questions.",
+  final: "The last unit: a mock of every part of the N5 test.",
+};
 
 export function publicLesson(lesson: PrivateLesson, script: N5Script): N5Lesson {
-  const track = trackLessons(lesson.trackId);
-  const index = track.indexOf(lesson);
+  const index = LESSONS.indexOf(lesson);
   return {
     apiVersion: 1, id: lesson.id, courseId: COURSE_ID, contentVersion: CONTENT_VERSION, trackId: lesson.trackId,
-    unit: lesson.unit, kind: lesson.kind, title: lesson.title, episodeId: lesson.episodeId,
-    episode: lesson.episode ? { number: lesson.episode.number, title: lesson.episode.title } : null,
+    unit: lesson.unit, kind: lesson.kind, title: lesson.title, episodeId: null, episode: null,
     script, status: "unreviewed_preview",
-    hook: hookFor(lesson, script),
-    summary: lesson.episode?.summary ?? null,
-    summarySource: lesson.episode ? `https://www.yourlieinapril.com/story/${pad(lesson.episode.number)}.html` : null,
+    hook: HOOKS[lesson.kind],
+    summary: null,
+    summarySource: null,
     canDo: lesson.canDo[script],
     notes: lesson.notes.map((n) => ({
       heading: n.heading[script], body: n.body.map((b) => b[script]),
@@ -169,18 +165,18 @@ export function publicLesson(lesson: PrivateLesson, script: N5Script): N5Lesson 
       examples: n.examples.map((e) => ({ text: e.text[script], english: e.english, audio: e.audio })),
       ...(n.trap ? { trap: n.trap[script] } : {}),
     })),
-    vocabulary: lesson.vocabulary.map((v) => ({ id: v.id, reading: v.text[script], meaning: v.meaning, audio: v.audio })),
+    vocabulary: lesson.vocabulary.map((v) => ({ id: v.id, reading: v.text[script], meaning: v.meaning[script], audio: v.audio })),
     grammar: lesson.grammar.map((g) => ({ id: g.id, title: g.title[script], explanation: g.explanation[script], example: g.examples[0].text[script],
       examples: g.examples.map((e) => ({ text: e.text[script], english: e.english, audio: e.audio })) })),
     dialogue: lesson.dialogue.map((d) => ({ speaker: d.speaker, text: d.text[script], english: d.english, audio: d.audio })),
-    watchLinks: watchLinks(lesson.episode?.number ?? null),
+    watchLinks: [],
     questions: lesson.questions.map((q) => q.kind === "choice"
       ? { id: q.id, kind: "choice", skill: q.skill, objectiveId: q.objectiveId, prompt: q.prompt[script],
         ...(q.text ? { text: q.text[script] } : {}), ...(q.audio ? { audio: q.audio } : {}),
         choiceLanguage: q.choiceLanguage, choices: q.choices.map((c) => ({ id: c.id, text: c.text[script] })) }
       : { id: q.id, kind: "production", skill: "writing", objectiveId: q.objectiveId, prompt: q.prompt[script] }),
     speaking: { goal: lesson.speaking.goal[script], opener: { text: lesson.speaking.opener.text[script], english: lesson.speaking.opener.english, audio: lesson.speaking.opener.audio }, prompts: lesson.speaking.prompts.map((p) => p[script]) },
-    previousLessonId: track[index - 1]?.id ?? null,
-    nextLessonId: track[index + 1]?.id ?? null,
+    previousLessonId: LESSONS[index - 1]?.id ?? null,
+    nextLessonId: LESSONS[index + 1]?.id ?? null,
   };
 }

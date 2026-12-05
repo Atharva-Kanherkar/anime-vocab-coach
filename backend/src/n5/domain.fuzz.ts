@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { answersSchema, attemptSchema, enrolmentSchema, eventSchema, finishSchema, grade, validScript } from "./domain";
+import { answersSchema, attemptSchema, enrolmentSchema, finishSchema, grade, validScript } from "./domain";
 import { TRACK_ID, correctAnswers, correctText } from "../../test/answers";
 import { LESSONS } from "./course";
 
@@ -8,7 +8,7 @@ const options = { seed: 1742026, numRuns: 1000 };
 describe("seeded N5 domain fuzzing", () => {
   it("arbitrary JSON never crashes contract validation and cannot inject identities or grades", () => {
     fc.assert(fc.property(fc.jsonValue(), (value) => {
-      for (const schema of [enrolmentSchema, attemptSchema, answersSchema, eventSchema, finishSchema]) expect(() => schema.safeParse(value)).not.toThrow();
+      for (const schema of [enrolmentSchema, attemptSchema, answersSchema, finishSchema]) expect(() => schema.safeParse(value)).not.toThrow();
       expect(enrolmentSchema.safeParse({ trackId: TRACK_ID, script: "romaji", idempotencyKey: "key", userId: value }).success).toBe(false);
       expect(finishSchema.safeParse({ revision: 0, passed: value }).success).toBe(false);
     }), options);
@@ -51,15 +51,15 @@ describe("seeded N5 domain fuzzing", () => {
     // Every lesson of every track: the index picks a lesson, and the oracle uses its own track and unit.
     fc.assert(fc.property(fc.integer({ min: 0, max: LESSONS.length - 1 }), fc.array(fc.constantFrom("a", "b", "c"), { minLength: 20, maxLength: 20 }), fc.constantFrom("romaji" as const, "kana" as const), (index, picks, script) => {
       const lesson = LESSONS[index];
-      const { unit, trackId } = lesson;
-      const answers = correctAnswers(script, unit, trackId);
+      const { unit } = lesson;
+      const answers = correctAnswers(script, unit);
       let expected = 0;
       let total = 0;
       lesson.questions.forEach((q, index) => {
         if (q.kind !== "choice") return;
         answers[index].value = picks[total];
         // Oracle: the authored text, not the grader's key.
-        if (q.choices.find((c) => c.id === picks[total])!.text[script] === correctText(unit, q.id, script, trackId)) expected++;
+        if (q.choices.find((c) => c.id === picks[total])!.text[script] === correctText(unit, q.id, script)) expected++;
         total++;
       });
       const result = grade(lesson, answers, script);

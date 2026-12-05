@@ -1,18 +1,20 @@
 import type { N5Script, N5SpeakingResult, N5Text } from "../../../shared/n5/contracts";
-import { LESSONS, type PrivateLesson } from "./course";
+import type { PrivateLesson } from "./course";
+import { STUDY_UNITS } from "./study";
 import { render } from "./text";
 
 export const MAX_LEARNER_TURNS = 10;
 
 /** Romaji words the course teaches, minus English homographs and names. Used to keep English notes script-pure. */
-const HOMOGRAPHS = new Set(["piano", "pan", "a", "i", "to", "no", "de", "mo", "ka", "ne", "yo", "e", "o", "ni", "ga", "wa", "un", "ii", "san", "hai", "are", "kore", "sore", "made", "ban", "han", "ten", "pen", "mise", "basu", "hon", "kousei", "kaori", "tsubaki", "watari", "emi", "takeshi", "nagi", "seto", "haru", "tanaka", "yamada", "rina", "ken"]);
+const HOMOGRAPHS = new Set(["piano", "pan", "a", "i", "to", "no", "de", "mo", "ka", "ne", "yo", "e", "o", "ni", "ga", "wa", "un", "ii", "san", "hai", "are", "kore", "sore", "made", "ban", "han", "ten", "pen", "mise", "basu", "hon", "kousei", "kaori", "tsubaki", "watari", "emi", "takeshi", "nagi", "seto", "haru", "tanaka", "yamada", "rina", "ken", "man"]);
 let romajiWords: Set<string> | null = null;
 export function courseRomajiWords(): Set<string> {
   if (romajiWords) return romajiWords;
   romajiWords = new Set();
-  for (const lesson of LESSONS) {
-    const texts = [...lesson.vocabulary.map((v) => v.text.romaji), ...lesson.dialogue.map((d) => d.text.romaji), ...lesson.grammar.flatMap((g) => g.examples.map((e) => e.text.romaji))];
-    for (const text of texts) for (const word of text.toLowerCase().split(/[^a-z']+/)) if (word.length >= 3 && !HOMOGRAPHS.has(word)) romajiWords.add(word);
+  // From the source notation, so kana units (shown in kana in both scripts) still count.
+  for (const unit of STUDY_UNITS) {
+    const sources = [...unit.vocabulary.map(([src]) => src), ...unit.dialogue.map(([, src]) => src), ...unit.grammar.flatMap((g) => g.examples.map(([src]) => src))];
+    for (const src of sources) for (const word of render(src).romaji.toLowerCase().split(/[^a-z']+/)) if (word.length >= 3 && !HOMOGRAPHS.has(word)) romajiWords.add(word);
   }
   return romajiWords;
 }
@@ -64,10 +66,9 @@ export const GRADE_SCHEMA = {
 function lessonBrief(lesson: PrivateLesson): string {
   return [
     `Unit ${lesson.unit}: ${lesson.title}. Goal: ${lesson.speaking.goal.kana}`,
-    `Taught words: ${lesson.vocabulary.map((v) => `${v.text.kana} (${v.meaning})`).join(", ")}.`,
+    `Taught words: ${lesson.vocabulary.map((v) => `${v.text.kana} (${v.meaning.kana})`).join(", ")}.`,
     `Taught grammar: ${lesson.grammar.map((g) => g.title.kana).join("; ")}.`,
     `Steer the learner toward: ${lesson.speaking.prompts.map((p) => p.kana).join(" ")}`,
-    lesson.episode ? `Anime context (Your Lie in April, episode ${lesson.episode.number}; the learner has watched it): ${lesson.episode.summary} You may ask one simple question linked to it.` : "",
   ].filter(Boolean).join("\n");
 }
 

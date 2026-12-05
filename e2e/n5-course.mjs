@@ -1,7 +1,7 @@
 // Actual unpacked extension -> local HTTPS provider -> real Worker/KV/D1.
-// Listening Mode following an N5 lesson: the lesson comes from the account,
-// heard lesson words and a finished episode go back to it, and the copilot
-// answers inside the unit.
+// The N5 course has no anime episodes any more, so Listening Mode follows no
+// lesson: the popup shows no course row, the copilot opens without a course
+// panel or course prompt, and nothing is sent to the course API while listening.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { createServer } from "node:https";
@@ -46,15 +46,15 @@ await new Promise(r => server.listen(0, "127.0.0.1", r));
 const port = server.address().port;
 const ctx = await chromium.launchPersistentContext("", { channel: "chromium", headless: !process.env.AVC_E2E_HEADED, viewport: { width: 1280, height: 760 }, args: [`--disable-extensions-except=${resolve("extension")}`, `--load-extension=${resolve("extension")}`, `--host-resolver-rules=MAP animevocab.com 127.0.0.1:${port},MAP api.animevocab.com 127.0.0.1:${port},MAP www.youtube.com 127.0.0.1:${port}`, "--ignore-certificate-errors", "--autoplay-policy=no-user-gesture-required"] });
 const check = name => console.log("PASS " + name);
-const LESSON = "your-lie-in-april-u01";
-const heardOnServer = async (token) => (await (await app.request("/me/progress", { token })).json()).lessons.find(l => l.lessonId === LESSON).heard;
 try {
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent("serviceworker");
   const id = new URL(sw.url()).host;
   await sw.evaluate(async () => { for(let i=0;i<100;i++){const s=await chrome.storage.local.get(["settings","onboarding"]);if(s.settings && s.onboarding?.installedAt) return; await new Promise(r=>setTimeout(r,50));} throw new Error("Install did not settle"); });
   await sw.evaluate(() => chrome.storage.local.set({ syncToken: "avc_st_n5local", syncProfile: { name: "Learner", plan: "free" }, settings: { pauseMode: "off", displayScript: "romaji-kana", learningDirection: "en-ja", subLens: true } }));
-  // Enrolment happens on animevocab.com.
-  assert.equal((await app.request("/enrolments", { body: { trackId: "your-lie-in-april-2014", script: "romaji", idempotencyKey: "enrol-romaji" } })).status, 200);
+  // Enrolment happens on animevocab.com; the anime track is gone.
+  assert.equal((await app.request("/enrolments", { body: { trackId: "your-lie-in-april-2014", script: "romaji", idempotencyKey: "enrol-anime" } })).status, 400);
+  assert.equal((await app.request("/enrolments", { body: { trackId: "n5-study", script: "romaji", idempotencyKey: "enrol-romaji" } })).status, 200);
+  assert.deepEqual((await (await app.request("/extension/state")).json()).context, null);
 
   const video = await ctx.newPage(); video.setDefaultTimeout(20000);
   await video.goto("https://www.youtube.com/watch?v=episode1");
@@ -62,87 +62,29 @@ try {
   const tabId = await sw.evaluate(async () => (await chrome.tabs.query({ url: "https://www.youtube.com/watch?v=episode1" }))[0].id);
 
   const popup = await ctx.newPage(); await popup.goto(`chrome-extension://${id}/popup/popup.html`);
-  await popup.locator("#n5-course").waitFor();
-  assert.equal(await popup.locator("#n5-course-title").textContent(), "N5 · Unit 1 · Episode 1");
+  await popup.locator("#study-session-btn").waitFor();
   assert.equal(await popup.locator("#study-session-btn").textContent(), "Start Listening");
   assert.equal(await popup.locator("#mode-lens-row").isVisible(), true, "dual subtitles stay one click away");
-  assert.equal(await popup.locator(".av-more").evaluate(d => d.open), false);
-  await popup.screenshot({ path: join(artifacts, "popup-course.png"), fullPage: true });
-  assert.equal(await popup.getByText("N5 Course · private pilot").count(), 0);
-  check("popup: one Listening button, dual subtitles, the lesson it follows, no course-focus switches");
+  await popup.waitForTimeout(500);
+  assert.equal(await popup.locator("#n5-course").isVisible(), false);
+  await popup.screenshot({ path: join(artifacts, "popup-no-course.png"), fullPage: true });
+  check("popup: Listening and dual subtitles, with no course row");
 
-  // Open the copilot the way Start Listening does, then hear the episode.
+  // Open the copilot the way Start Listening does, then hear a line.
   await popup.evaluate(tabId => chrome.runtime.sendMessage({ type: "avc-agent-show", tabId }), tabId);
-  const panel = video.locator("#avc-overlay-host .avc-course");
-  await panel.waitFor();
-  const chips = (await panel.locator(".avc-course-word").allTextContents()).join(" ");
-  assert.ok(chips.includes("tomodachi") && chips.includes("hajimemashite"));
-  assert.ok(!/[ぁ-ヿ一-龯]/.test(chips), "romaji course shows romaji only");
-  check("copilot shows the account's lesson in the learner's script");
-
   const hear = (text) => sw.evaluate(({ tabId, text }) => chrome.tabs.sendMessage(tabId, { type: "avc-transcript", text }), { tabId, text });
   await hear("はじめまして。友達だよ。");
-  await panel.locator(".avc-course-word.avc-heard", { hasText: "tomodachi" }).waitFor();
-  await panel.locator(".avc-course-word.avc-heard", { hasText: "hajimemashite" }).waitFor();
-  await panel.locator(".avc-course-moment").waitFor();
-  await video.waitForFunction(async () => true);
-  for (let i = 0; i < 50 && (await heardOnServer()).length < 2; i++) await video.waitForTimeout(100);
-  assert.deepEqual((await heardOnServer()).sort(), ["hajimemashite", "tomodachi"]);
-  await video.screenshot({ path: join(artifacts, "listening-heard.png") });
-  check("heard lesson words light up and are saved to the account");
-
-  await panel.getByRole("button", { name: "Explain this line" }).first().click();
-  await video.locator("#avc-overlay-host .avc-agent-chat-log").getByText("one of your unit 1 words").waitFor();
-  const asked = coach.at(-1);
-  assert.equal(asked.mode, "chat");
-  assert.deepEqual({ unit: asked.course.unit, script: asked.course.script }, { unit: 1, script: "romaji" });
-  assert.ok(asked.course.words.some(w => w.startsWith("tomodachi")));
-  assert.ok(asked.line.includes("友達"));
-  check("the copilot is asked inside the unit (course prompt carries unit, script and words)");
-
-  // Offline: heard words wait in the outbox and arrive later.
-  offline = true;
-  await hear("ピアノを弾いて。");
-  await panel.locator(".avc-course-word.avc-heard", { hasText: "piano" }).waitFor();
-  await video.waitForTimeout(500);
-  assert.ok(!(await heardOnServer()).includes("piano"));
-  offline = false;
-  await sw.evaluate(async () => { const { n5ListenOutbox } = await chrome.storage.local.get("n5ListenOutbox"); if (!Object.keys(n5ListenOutbox.heard).length) throw new Error("outbox empty"); });
-  check("offline heard words are kept for later");
-
-  // Finish: pause, stop listening, record the episode, open practice on the site.
-  await panel.getByRole("button", { name: "Finish episode 1 · practise" }).click();
-  await panel.locator(".avc-course-status").filter({ hasText: "Practice opened" }).waitFor();
-  assert.equal(await video.locator("video").evaluate(v => v.paused), true);
-  assert.ok(hosted.includes(`/app/n5/lessons/${LESSON}?script=romaji`));
-  const progress = await (await app.request("/me/progress")).json();
-  assert.ok(progress.observations.some(o => o.kind === "watch_complete"));
-  assert.ok((await heardOnServer()).includes("piano"), "the outbox drained with the finish");
-  assert.equal((await popup.evaluate(tabId => chrome.runtime.sendMessage({ type: "avc-listen-status", tabId }), tabId)).listening, false);
-  check("finishing the episode records it and opens practice on animevocab.com");
-
-  // Switch script on the website; the course page tells the extension.
-  assert.equal((await app.request("/enrolments", { body: { trackId: "your-lie-in-april-2014", script: "kana", idempotencyKey: "enrol-kana" } })).status, 200);
-  const site = await ctx.newPage(); await site.goto("https://animevocab.com/app/n5");
-  await sw.evaluate(async () => { for (let i = 0; i < 100; i++) { const { n5Listen } = await chrome.storage.local.get("n5Listen"); if (n5Listen?.lesson?.script === "kana") return; await new Promise(r => setTimeout(r, 50)); } throw new Error("course did not refresh"); });
-  await site.close();
-  await video.reload(); await video.locator("video").waitFor();
-  await popup.evaluate(tabId => chrome.runtime.sendMessage({ type: "avc-agent-show", tabId }), tabId);
-  await panel.waitFor();
-  const kana = (await panel.locator(".avc-course-word").allTextContents()).join("");
-  assert.ok(kana.includes("ともだち") && !/[A-Za-z一-龯]/.test(kana.replace(/✓/g, "")));
-  await video.screenshot({ path: join(artifacts, "listening-kana.png") });
-  check("a script change on animevocab.com reaches the extension");
-
-  // Another account has no lesson here; an English learner follows none.
-  await sw.evaluate(() => chrome.storage.local.set({ syncToken: "avc_st_n5other" }));
-  await panel.waitFor({ state: "hidden" });
-  assert.deepEqual(await heardOnServer("avc_st_n5other"), []);
-  await sw.evaluate(() => chrome.storage.local.set({ syncToken: "avc_st_n5local" }));
-  await panel.waitFor();
-  await sw.evaluate(async () => { const { settings } = await chrome.storage.local.get("settings"); await chrome.storage.local.set({ settings: { ...settings, learningDirection: "ja-en" } }); });
-  await panel.waitFor({ state: "hidden" });
-  check("account switches and English learners never see another lesson");
+  await video.waitForTimeout(1000);
+  // The panel keeps an empty course box, shown only when there is a lesson to follow.
+  assert.equal(await video.locator("#avc-overlay-host .avc-course.avc-active").count(), 0);
+  assert.equal(await video.locator("#avc-overlay-host .avc-course-word").count(), 0);
+  assert.equal((await app.db.prepare("SELECT COUNT(*) AS n FROM n5_heard").first()).n, 0);
+  assert.equal((await app.db.prepare("SELECT COUNT(*) AS n FROM n5_events").first()).n, 0);
+  await video.screenshot({ path: join(artifacts, "listening-no-course.png") });
+  check("copilot opens with no course panel, and listening sends nothing to the course");
+  assert.equal(hosted.length, 0);
+  assert.equal(coach.filter((c) => c.course).length, 0);
+  check("no course page is opened and the copilot is never asked with course context");
 } finally {
   await ctx.close(); await new Promise(r => server.close(r)); await app.mf.dispose(); await rm(temp, { recursive: true, force: true });
 }

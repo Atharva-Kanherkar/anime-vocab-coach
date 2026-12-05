@@ -29,7 +29,7 @@ async function finishedAttempt(unit: number, script: "romaji" | "kana", typed?: 
 }
 
 describe("every lesson", () => {
-  it.each(["romaji", "kana"] as const)("loads all 24 lessons in %s without answer keys", async (script) => {
+  it.each(["romaji", "kana"] as const)("loads every lesson in %s without answer keys", async (script) => {
     for (const lesson of LESSONS) {
       const response = await app.request(`/lessons/${lesson.id}?script=${script}`);
       expect(response.status).toBe(200);
@@ -37,13 +37,14 @@ describe("every lesson", () => {
       expect(body).toMatchObject({ id: lesson.id, script, unit: lesson.unit });
       expect(JSON.stringify(body)).not.toMatch(/correctOption|references|transcript|"explanation":"[^"]*","correct/);
     }
-    expect((await app.request("/lessons/your-lie-in-april-u25")).status).toBe(404);
+    expect((await app.request("/lessons/n5-study-u35")).status).toBe(404);
+    expect((await app.request("/lessons/your-lie-in-april-u01")).status).toBe(404);
   });
 });
 
 describe("typed-answer feedback", () => {
   it("marks reference matches correct without a provider call and stores the result", async () => {
-    const attempt = await finishedAttempt(5, "romaji", ["Byouin wa doko desu ka", "kaori san wa byouin ni imasu"]);
+    const attempt = await finishedAttempt(10, "romaji", ["Kinou terebi wo mimashita", "niku wa tabemasen"]);
     const feedback = await (await app.request(`/attempts/${attempt.id}/feedback`, { body: {} })).json();
     expect(feedback).toMatchObject({ attemptId: attempt.id, script: "romaji", source: "match" });
     expect(feedback.items.map((i: { verdict: string }) => i.verdict)).toEqual(["correct", "correct"]);
@@ -51,7 +52,7 @@ describe("typed-answer feedback", () => {
   });
 
   it("asks the tutor model once for other answers, validates the script and replays from storage", async () => {
-    const attempt = await finishedAttempt(5, "kana", ["びょういんは どこ", "カオリさんが びょういんに います"]);
+    const attempt = await finishedAttempt(10, "kana", ["きのう テレビ", "にく たべない"]);
     const first = await (await app.request(`/attempts/${attempt.id}/feedback`, { body: {} })).json();
     expect(first.source).toBe("ai");
     expect(first.items).toHaveLength(2);
@@ -67,7 +68,7 @@ describe("typed-answer feedback", () => {
   });
 
   it("falls back without storing when the provider fails, then upgrades on retry", async () => {
-    const attempt = await finishedAttempt(6, "romaji", ["ima nan desu", "tesuto ashita"]);
+    const attempt = await finishedAttempt(11, "romaji", ["mizu kudasai", "sakana taberu"]);
     app.openai.fail.add("typed_feedback");
     const fallback = await (await app.request(`/attempts/${attempt.id}/feedback`, { body: {} })).json();
     expect(fallback.source).toBe("fallback");
@@ -123,13 +124,13 @@ describe("speaking practice", () => {
   const voice = { audio: { data: btoa("webm-bytes-for-testing"), mime: "audio/webm" } };
 
   it("runs a full voice and typed conversation with replay, conflicts and grading", async () => {
-    expect((await start(1, "no-enrolment")).status).toBe(409);
+    expect((await start(9, "no-enrolment")).status).toBe(409);
     await enrol("kana");
-    const conversation = await (await start(1, "talk")).json();
-    expect(conversation).toMatchObject({ lessonId: lessonIdFor(1), script: "kana", status: "active", maxLearnerTurns: 10, result: null });
-    expect(conversation.turns).toEqual([{ seq: 0, role: "tutor", text: "はじめまして。わたしは ハルです。おなまえは？", english: expect.any(String), tip: null, correction: null, audio: true }]);
-    expect(await (await start(1, "talk")).json()).toEqual(conversation);
-    expect((await (await start(1, "other-key")).json()).id).toBe(conversation.id);
+    const conversation = await (await start(9, "talk")).json();
+    expect(conversation).toMatchObject({ lessonId: lessonIdFor(9), script: "kana", status: "active", maxLearnerTurns: 10, result: null });
+    expect(conversation.turns).toEqual([{ seq: 0, role: "tutor", text: "こんにちは！いま なんじですか。", english: expect.any(String), tip: null, correction: null, audio: true }]);
+    expect(await (await start(9, "talk")).json()).toEqual(conversation);
+    expect((await (await start(9, "other-key")).json()).id).toBe(conversation.id);
 
     const afterVoice = await (await turn(conversation.id, 0, "t1", voice)).json();
     expect(afterVoice.turns).toHaveLength(3);
@@ -164,14 +165,14 @@ describe("speaking practice", () => {
     expect(await (await app.request(`/conversations/${conversation.id}/finish`, { body: {} })).json()).toEqual(finished);
     expect((await (await turn(conversation.id, 4, "t5", { text: "はい" })).json()).error.code).toBe("conversation_complete");
     const progress = await (await app.request("/me/progress")).json();
-    expect(progress.lessons[0].speaking).toBe("needs_practice");
+    expect(progress.lessons.find((l: { lessonId: string }) => l.lessonId === lessonIdFor(9)).speaking).toBe("needs_practice");
     const exported = await (await app.request("/me/export")).json();
     expect(exported.conversations).toEqual([finished]);
   });
 
   it("demonstrates speaking only with three spoken turns and caps the conversation", async () => {
     await enrol("romaji");
-    const c = await (await start(2, "cap")).json();
+    const c = await (await start(10, "cap")).json();
     let seq = 0;
     for (let i = 0; i < 10; i++) {
       const next = await turn(c.id, seq, `cap-${i}`, i < 3 ? voice : { text: "hai" });
@@ -186,7 +187,7 @@ describe("speaking practice", () => {
 
   it("stores nothing when the tutor reply fails validation or the provider fails", async () => {
     await enrol("kana");
-    const c = await (await start(3, "bad")).json();
+    const c = await (await start(11, "bad")).json();
     app.openai.fail.add("bad_reply");
     const bad = await turn(c.id, 0, "bad-1", { text: "はい" });
     expect(bad.status).toBe(503);
@@ -216,7 +217,7 @@ describe("speaking practice", () => {
   });
 
   it("cascades conversations, turns, feedback and usage on account deletion", async () => {
-    const attempt = await finishedAttempt(7, "romaji", ["nanika", "nanika"]);
+    const attempt = await finishedAttempt(12, "romaji", ["nanika", "nanika"]);
     await app.request(`/attempts/${attempt.id}/feedback`, { body: {} });
     const c = await (await start(7, "delete-me")).json();
     await turn(c.id, 0, "delete-turn", { text: "hai" });
@@ -233,9 +234,9 @@ describe("kill switch", () => {
       await off.request("/enrolments", { body: { trackId: TRACK_ID, script: "romaji", idempotencyKey: "e" } });
       expect((await off.request(`/lessons/${lessonIdFor(1)}`)).status).toBe(200);
       expect((await (await off.request(`/audio/${LESSONS[0].vocabulary[0].audio}`)).json()).error.code).toBe("audio_unavailable");
-      const c = await (await off.request("/conversations", { body: { lessonId: lessonIdFor(1), idempotencyKey: "c" } })).json();
+      const c = await (await off.request("/conversations", { body: { lessonId: lessonIdFor(9), idempotencyKey: "c" } })).json();
       expect((await (await off.request(`/conversations/${c.id}/turns`, { body: { afterSeq: 0, idempotencyKey: "t", text: "hai" } })).json()).error.code).toBe("ai_unavailable");
-      const attempt = await (await off.request("/attempts", { body: { lessonId: lessonIdFor(1), contentVersion: CONTENT_VERSION, idempotencyKey: "a" } })).json();
+      const attempt = await (await off.request("/attempts", { body: { lessonId: lessonIdFor(9), contentVersion: CONTENT_VERSION, idempotencyKey: "a" } })).json();
       await off.request(`/attempts/${attempt.id}/answers`, { body: { revision: 0, idempotencyKey: "s", answers: correctAnswers("romaji").map((a) => (a.questionId.startsWith("w") ? { ...a, value: "nanika" } : a)) } });
       await off.request(`/attempts/${attempt.id}/finish`, { body: { revision: 1 } });
       expect((await (await off.request(`/attempts/${attempt.id}/feedback`, { body: {} })).json()).source).toBe("fallback");
