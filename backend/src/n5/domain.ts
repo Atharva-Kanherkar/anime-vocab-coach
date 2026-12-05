@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { N5Answer, N5Result, N5ReviewItem, N5Script, N5Skill } from "../../../shared/n5/contracts";
-import { CONTENT_VERSION, EPISODE_IDS, LESSON_IDS, MAX_QUESTIONS, TRACK_IDS, type PrivateLesson } from "./course";
+import { CONTENT_VERSION, LESSON_IDS, MAX_QUESTIONS, TRACK_IDS, type PrivateLesson } from "./course";
 
 const key = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/);
 const revision = z.number().int().min(0).max(1_000_000);
@@ -8,8 +8,7 @@ export const scriptSchema = z.enum(["romaji", "kana"]);
 export const lessonIdSchema = z.enum(LESSON_IDS);
 export const enrolmentSchema = z.strictObject({ trackId: z.enum(TRACK_IDS), script: scriptSchema, idempotencyKey: key });
 export const attemptSchema = z.strictObject({ lessonId: lessonIdSchema, contentVersion: z.literal(CONTENT_VERSION), script: scriptSchema.optional(), idempotencyKey: key });
-export const eventSchema = z.strictObject({ episodeId: z.enum(EPISODE_IDS), kind: z.enum(["watch_complete", "practice_complete"]), idempotencyKey: key });
-/** Lesson words Listening Mode heard in the episode. Word ids only, never dialogue. */
+/** Lesson words Listening Mode heard. Word ids only, never dialogue. */
 export const heardSchema = z.strictObject({ lessonId: lessonIdSchema, wordIds: z.array(key).min(1).max(20) });
 export const answerSchema = z.strictObject({
   questionId: key,

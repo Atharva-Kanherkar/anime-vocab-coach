@@ -1,9 +1,9 @@
-/** Anime-free N5 study track, units 7-12. Notation and rules as in ./study-a.ts. */
+/** N5 grammar units: plain forms, wanting, time clauses, comparing, reasons, questions. Notation as in ./study-a.ts. */
 import { P, W, type UnitSource } from "./curriculum";
 
 export const STUDY_B: UnitSource[] = [
   {
-    unit: 7, kind: "study", episode: null, title: "Plain forms and casual speech",
+    kind: "study", title: "Plain forms and casual speech",
     canDo: "Use plain forms with friends, and understand the grammar built on them.",
     notes: [
       { heading: "All four plain forms of a verb", body: ["Every polite form has a plain twin. Friends speak in plain forms, and much N5 grammar is built on them: ～まえ_に, ～とき and ～でしょう all take plain forms."],
@@ -58,7 +58,7 @@ export const STUDY_B: UnitSource[] = [
       prompts: ["Answer in plain form.", "Say one thing you didn't do with ～なかった.", "Ask Haru a casual question."], casual: true },
   },
   {
-    unit: 8, kind: "study", episode: null, title: "Wanting, inviting, going to do",
+    kind: "study", title: "Wanting, inviting, going to do",
     canDo: "Say what you want, invite people, and say why you're going somewhere.",
     notes: [
       { heading: "Want to, want, let's", body: ["All of these attach to the ます stem: drop ます and add the ending. ほしい is the exception: it follows a noun."],
@@ -110,7 +110,7 @@ export const STUDY_B: UnitSource[] = [
       prompts: ["Say what you want to do with ～たい_です.", "Invite Haru with ～ませんか.", "Agree on a day and a time."] },
   },
   {
-    unit: 9, kind: "study", episode: null, title: "When, before, after",
+    kind: "study", title: "When, before, after",
     canDo: "Put events in order with before, after, when and while.",
     notes: [
       { heading: "Which verb form goes in front?", body: ["Time clauses glue two events together. The form in front is fixed by the pattern, not by the tense of the sentence."],
@@ -163,7 +163,7 @@ export const STUDY_B: UnitSource[] = [
       prompts: ["Answer with ～まえ_に.", "Say something you do after work or school with ～た あと_で.", "Say something you do while doing something else."] },
   },
   {
-    unit: 10, kind: "study", episode: null, title: "Comparing and counting how much",
+    kind: "study", title: "Comparing and counting how much",
     canDo: "Compare two things, pick the best of many, and give rough amounts.",
     notes: [
       { heading: "Asking and answering", body: ["Japanese adjectives have no -er or -est. Comparison uses より, の ほう_が and いちばん, and the question and answer take different shapes."],
@@ -215,7 +215,7 @@ export const STUDY_B: UnitSource[] = [
       prompts: ["Answer with ～_の ほう_が.", "Say which food you like best with いちばん.", "Ask Haru a question with どちら."] },
   },
   {
-    unit: 11, kind: "study", episode: null, title: "Because, but, becoming, must",
+    kind: "study", title: "Because, but, becoming, must",
     canDo: "Give reasons, contrast ideas, describe changes, and say what you must do.",
     notes: [
       { heading: "Connecting sentences", body: ["Five small words turn single sentences into speech."],
@@ -268,7 +268,7 @@ export const STUDY_B: UnitSource[] = [
       prompts: ["Give a reason with ～から.", "Say something that has changed with ～く なりました or ～に なりました.", "Say something you must do this week."] },
   },
   {
-    unit: 12, kind: "study", episode: null, title: "Asking anything",
+    kind: "study", title: "Asking anything",
     canDo: "Ask with any question word, and say something, someone, nothing and no one.",
     notes: [
       { heading: "Question word + か, question word + も", body: ["Add か for some-: なにか, だれか, どこか. Add も with a negative verb for no-: なにも, だれも, どこ_にも. Particles like に and と go between the question word and も; が and を disappear."],

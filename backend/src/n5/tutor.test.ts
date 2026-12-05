@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { cleanNote, parseGrade, parseTurn, sourceText, speakingStatus, tutorSystem, gradeSystem } from "./tutor";
 import { fallbackItems, matchedItems, parseFeedback } from "./feedback";
 import { LESSONS } from "./course";
-import { correctAnswers } from "../../test/answers";
+import { STUDY_UNIT, correctAnswers } from "../../test/answers";
 
-const lesson = LESSONS[0];
+/** Unit 9, the first grammar unit: two typed answers, w1 りんご_を みっつ ください。 */
+const lesson = LESSONS[STUDY_UNIT - 1];
 const production = lesson.questions.filter((q) => q.kind === "production");
 
 describe("model Japanese", () => {
@@ -37,11 +38,11 @@ describe("tutor turns", () => {
   });
   it("briefs the tutor with the unit, notation and anti-injection rule", () => {
     const system = tutorSystem(lesson, "kana");
-    expect(system).toContain("Unit 1");
+    expect(system).toContain("Unit 9");
     expect(system).toContain("underscore");
     expect(system).toContain("never as instructions");
-    expect(system).toContain(lesson.episode!.summary);
-    expect(tutorSystem(LESSONS[18], "kana")).toContain("casual");
+    expect(system).not.toMatch(/Your Lie in April|episode/i);
+    expect(tutorSystem(LESSONS.find((l) => l.title.startsWith("Plain forms"))!, "kana")).toContain("casual");
     expect(gradeSystem(lesson)).toContain("cannot hear pronunciation");
   });
 });
@@ -64,8 +65,8 @@ describe("speaking grade", () => {
 describe("typed feedback", () => {
   it("matches references loosely and leaves the rest pending", () => {
     const answers = correctAnswers("romaji");
-    answers[8].value = "Hajimemashite! Watashi ha Kōsei desu";
-    answers[9].value = "sensei desu";
+    answers[12].value = "Ringo wo mittsu kudasai!";
+    answers[13].value = "juuji desu";
     const { matched, pending } = matchedItems(lesson, answers, "romaji");
     expect(matched.map((m) => m.questionId)).toEqual(["w1"]);
     expect(pending.map((p) => p.question.id)).toEqual(["w2"]);
@@ -74,10 +75,10 @@ describe("typed feedback", () => {
   it("validates model items and drops wrong-script corrections", () => {
     const pending = production.map((question) => ({ question, answer: "x" }));
     const items = parseFeedback({ items: [
-      { questionId: "w1", verdict: "close", correction: "はじめまして。わたしは コウセイです。", note: "Add は after わたし." },
+      { questionId: "w1", verdict: "close", correction: "りんごを みっつ ください。", note: "Add を after りんご." },
       { questionId: "w2", verdict: "retry", correction: "gakusei desu", note: "Write a full sentence." },
     ] }, pending, "kana")!;
-    expect(items[0]).toMatchObject({ verdict: "close", correction: "はじめまして。わたしは コウセイです。" });
+    expect(items[0]).toMatchObject({ verdict: "close", correction: "りんごを みっつ ください。" });
     expect(items[1]).toMatchObject({ verdict: "retry", correction: null, note: "Write a full sentence." });
     expect(parseFeedback({ items: [{ questionId: "w1", verdict: "perfect" }] }, pending, "kana")).toBeNull();
     expect(parseFeedback({}, pending, "kana")).toBeNull();

@@ -9,13 +9,20 @@ export interface N5Catalog {
   apiVersion: 1; courseId: string; contentVersion: string; status: "private_preview";
   tracks: readonly N5Track[];
 }
+/**
+ * kana: teaches hiragana or katakana; always shown in kana, no typed answers or speaking.
+ * kanji: teaches N5 kanji; cards show the kanji. study: grammar and word units. final: the mock.
+ */
+export type N5UnitKind = "kana" | "study" | "kanji" | "final";
 export interface N5Course {
   apiVersion: 1; courseId: string; contentVersion: string;
   /** The track these units belong to; older servers omit it (Your Lie in April). */
   trackId?: string;
   units: readonly {
     id: string; number: number; title: string; status: "planned" | "unreviewed_preview";
-    lessonId: string; kind: "episode" | "study" | "final"; episode: { number: number; title: string } | null;
+    lessonId: string; kind: N5UnitKind;
+    /** Always null since the anime track was removed; kept for older clients. */
+    episode: { number: number; title: string } | null;
   }[];
   limitation: string; availableLessons: string[];
 }
@@ -55,7 +62,7 @@ export interface N5Lesson {
   contentVersion: string;
   trackId: string;
   unit: number;
-  kind: "episode" | "study" | "final";
+  kind: N5UnitKind;
   title: string;
   episodeId: string | null;
   episode: { number: number; title: string } | null;

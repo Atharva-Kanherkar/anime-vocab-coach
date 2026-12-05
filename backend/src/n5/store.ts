@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { N5Answer, N5Attempt, N5Conversation, N5Enrolment, N5Export, N5ExtensionState, N5Feedback, N5LessonProgress, N5Progress, N5Result, N5ReviewEvent, N5Reviews, N5Script, N5SpeakingResult, N5SpeakingStatus, N5Text, N5Turn } from "../../../shared/n5/contracts";
-import { CONTENT_VERSION, COURSE_ID, LESSONS, TRACK_ID, isTrack, lessonById, publicLesson, type PrivateLesson } from "./course";
-import { type answersSchema, type attemptSchema, type enrolmentSchema, type eventSchema, type heardSchema, completeAnswers, fingerprint, grade, packHash, review } from "./domain";
+import { CONTENT_VERSION, COURSE_ID, LESSONS, lessonById, type PrivateLesson } from "./course";
+import { type answersSchema, type attemptSchema, type enrolmentSchema, type heardSchema, completeAnswers, fingerprint, grade, packHash, review } from "./domain";
 
 export class CourseError extends Error {
   constructor(readonly code: string, readonly status: number, message: string, readonly allow?: string, readonly details?: { questionId: string }) { super(message); }
@@ -72,28 +72,6 @@ export class CourseStore {
   async enrolment(): Promise<{ trackId: string; script: N5Script } | null> {
     const row = await this.statement("SELECT * FROM n5_enrolments WHERE user_id=? ORDER BY id DESC LIMIT 1", this.userId).first<EnrolmentRow>();
     return row ? { trackId: row.track_id, script: row.script } : null;
-  }
-  async observe(body: z.infer<typeof eventSchema>): Promise<{ id: string }> {
-    if (!await this.enrolment()) throw new CourseError("enrolment_required", 409, "Select a course track first.");
-    const hash = await fingerprint(body);
-    await this.db.batch([
-      this.statement(`INSERT INTO n5_event_requests(id,user_id,request_key,fingerprint,episode_id,kind,created_at,response_id)
-        VALUES(?,?,?,?,?,?,?,COALESCE((SELECT id FROM n5_events WHERE user_id=? AND episode_id=? AND kind=?),?))
-        ON CONFLICT(user_id,request_key) DO NOTHING`,
-      crypto.randomUUID(), this.userId, body.idempotencyKey, hash, body.episodeId, body.kind, Date.now(), this.userId, body.episodeId, body.kind, crypto.randomUUID()),
-      // Only the matching receipt can record an observation. Conflicting key
-      // reuse cannot add a losing writer's episode/kind as a side effect.
-      this.statement(`INSERT INTO n5_events(id,user_id,episode_id,kind,created_at)
-        SELECT response_id,user_id,episode_id,kind,created_at FROM n5_event_requests
-        WHERE user_id=? AND request_key=? AND fingerprint=?
-        ON CONFLICT(user_id,episode_id,kind) DO NOTHING`,
-      this.userId, body.idempotencyKey, hash),
-      this.statement("DELETE FROM n5_event_requests WHERE user_id=? AND rowid IN (SELECT rowid FROM n5_event_requests WHERE user_id=? ORDER BY rowid DESC LIMIT -1 OFFSET 1000)", this.userId, this.userId),
-    ]);
-    const receipt = await this.statement("SELECT fingerprint,response_id FROM n5_event_requests WHERE user_id=? AND request_key=?", this.userId, body.idempotencyKey).first<{ fingerprint: string; response_id: string }>();
-    if (!receipt) conflict();
-    checkFingerprint(receipt.fingerprint, hash);
-    return { id: receipt.response_id };
   }
   /** Record lesson words heard while listening; repeats only move last_heard_at. */
   async heard(body: z.infer<typeof heardSchema>): Promise<{ lessonId: string; heard: string[] }> {
@@ -218,18 +196,15 @@ export class CourseStore {
         lessonId: lesson.id,
         status: results.some((r) => r.passed) ? "passed" : results.length ? "practised" : active ? "in_progress" : "not_started",
         bestPercent: results.length ? Math.max(...results.map((r) => r.objectivePercent)) : null,
-        watched: events.results.some((e) => e.episodeId === lesson.episodeId && e.kind === "watch_complete"),
+        // The course has no episodes; older watch observations stay readable in observations and export.
+        watched: false,
         speaking: speaking.get(lesson.id) ?? "not_started",
         heard: heard.results.filter((row) => row.lesson_id === lesson.id).map((row) => row.word_id),
       });
     }
-    const enrolment = enrolments.results[0] ?? null;
-    // The next lesson comes from the learner's own track; other tracks keep their progress.
-    const track = isTrack(enrolment?.trackId) ? enrolment!.trackId : TRACK_ID;
-    const trackIds = new Set(LESSONS.filter((l) => l.trackId === track).map((l) => l.id));
-    return { enrolment, observations: events.results,
+    return { enrolment: enrolments.results[0] ?? null, observations: events.results,
       attempts: rows.map((row) => ({ id: row.id, lessonId: row.lesson_id, status: row.status, script: row.script, result: row.result })),
-      lessons, nextLessonId: lessons.find((l) => trackIds.has(l.lessonId) && l.status !== "passed")?.lessonId ?? null, mastery: false };
+      lessons, nextLessonId: lessons.find((l) => l.status !== "passed")?.lessonId ?? null, mastery: false };
   }
   /** Best finished speaking evidence per lesson. */
   private async speakingByLesson(): Promise<Map<string, N5SpeakingStatus>> {
@@ -241,26 +216,14 @@ export class CourseStore {
     }
     return best;
   }
+  /**
+   * Listening Mode's lesson focus followed anime episodes. The course has none now,
+   * so the extension gets no focus and stays out of the way; the shape is kept for
+   * installed extension builds.
+   */
   async extensionState(): Promise<N5ExtensionState> {
-    const enrolment = await this.enrolment();
-    const progress = enrolment ? await this.progress() : null;
-    // Extension focus is for watching, so it follows the next unfinished lesson that has an episode.
-    // The study track has no episodes, so it never sets a focus.
-    const next = progress && enrolment?.trackId === TRACK_ID ? LESSONS.find((l) => l.episodeId && progress.lessons.find((p) => p.lessonId === l.id)?.status !== "passed") : undefined;
-    const lesson = next && enrolment ? publicLesson(next, enrolment.script) : null;
-    const pack = next ? await packHash(next) : "";
-    const active = next ? await this.statement("SELECT id,script FROM n5_attempts WHERE user_id=? AND status='active' AND lesson_id=? AND content_version=? AND pack_hash=? ORDER BY created_at DESC,id LIMIT 5", this.userId, next.id, CONTENT_VERSION, pack).all<{ id: string; script: N5Script }>() : { results: [] };
     const complete = await this.statement("SELECT COUNT(*) AS n FROM n5_attempts WHERE user_id=? AND status='complete'", this.userId).first<{ n: number }>();
-    return {
-      apiVersion: 1, ownerId: this.userId,
-      context: enrolment && next ? { courseId: COURSE_ID, trackId: enrolment.trackId, unitId: `unit-${next.unit}`, episodeId: next.episodeId!, lessonId: next.id, contentVersion: CONTENT_VERSION, script: enrolment.script } : null,
-      lesson: lesson ? { id: lesson.id, contentVersion: lesson.contentVersion, script: lesson.script, canDo: lesson.canDo, unit: lesson.unit, title: lesson.title, episode: lesson.episode,
-        vocabulary: lesson.vocabulary.map(({ id, reading, meaning }) => ({ id, reading, meaning, kana: next!.vocabulary.find((v) => v.id === id)!.text.kana.replace(/ /g, "") })),
-        grammar: lesson.grammar.map(({ id, explanation, example }) => ({ id, explanation, example })),
-        heard: await this.heardFor(lesson.id) } : null,
-      watched: Boolean(next && progress?.lessons.find((p) => p.lessonId === next.id)?.watched),
-      activeAttempts: active.results, completedAttempts: complete?.n ?? 0, mastery: false,
-    };
+    return { apiVersion: 1, ownerId: this.userId, context: null, lesson: null, watched: false, activeAttempts: [], completedAttempts: complete?.n ?? 0, mastery: false };
   }
   /** Atomically consume one unit of a daily budget; false once the limit is reached. */
   async consume(kind: UsageKind): Promise<boolean> {
