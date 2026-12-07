@@ -58,6 +58,24 @@ export class PausableTimer {
     this.fire = null;
   }
 
+  /** Milliseconds left: counting down, banked while frozen, or null when disarmed. */
+  remainingMs(): number | null {
+    if (!this.armed) return null;
+    if (this.isFrozen) return Math.max(0, this.remaining ?? 0);
+    return Math.max(0, this.deadline - Date.now());
+  }
+
+  /** Add deltaMs to the countdown (or banked time). Clamps to >= 0; no-op when disarmed. */
+  extend(deltaMs: number): void {
+    if (!this.armed) return;
+    if (this.isFrozen) {
+      this.remaining = Math.max(0, (this.remaining ?? 0) + deltaMs);
+      return;
+    }
+    const next = Math.max(0, this.deadline - Date.now() + deltaMs);
+    this.start(next);
+  }
+
   /** True once armed, whether it is currently counting or frozen. */
   get armed(): boolean {
     return this.fire !== null;
