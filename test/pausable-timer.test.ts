@@ -101,4 +101,62 @@ describe("PausableTimer", () => {
     expect(timer.armed).toBe(true);
     expect(timer.frozen).toBe(true);
   });
+
+  describe("remainingMs and extend", () => {
+    it("reports and extends the time left while counting", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      vi.advanceTimersByTime(300);
+      expect(timer.remainingMs()).toBe(700);
+      timer.extend(500);
+      expect(timer.remainingMs()).toBe(1200);
+      vi.advanceTimersByTime(1199);
+      expect(fire).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("reports and extends banked time while frozen", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      vi.advanceTimersByTime(400);
+      timer.freeze();
+      expect(timer.remainingMs()).toBe(600);
+      timer.extend(400);
+      expect(timer.remainingMs()).toBe(1000);
+      timer.thaw();
+      vi.advanceTimersByTime(999);
+      expect(fire).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("clamps a negative extension to 0 while counting and fires", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      timer.extend(-5000);
+      expect(timer.remainingMs()).toBe(0);
+      vi.advanceTimersByTime(0);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("clamps a negative extension to 0 while frozen", () => {
+      const timer = new PausableTimer();
+      timer.arm(1000, vi.fn());
+      timer.freeze();
+      timer.extend(-5000);
+      expect(timer.remainingMs()).toBe(0);
+    });
+
+    it("returns null and ignores extend when disarmed", () => {
+      const timer = new PausableTimer();
+      expect(timer.remainingMs()).toBeNull();
+      timer.extend(500);
+      expect(timer.remainingMs()).toBeNull();
+      expect(timer.armed).toBe(false);
+    });
+  });
 });
