@@ -23,12 +23,12 @@ function markGuideSeen() {
 
 const STEP_ICON: Record<StepId, IconName> = { learn: "book", drill: "bolt", practice: "clipboard", speak: "mic" };
 const ORDER: StepId[] = ["learn", "drill", "practice", "speak"];
-const SLIDES = ["Welcome", "Japanese display", "The steps", "Kana first", "Passing"] as const;
+const SLIDES = ["Welcome", "Japanese display", "The steps", "Kana every day", "Passing"] as const;
 
 /**
  * The course guide: a short tour shown once on the course home, and any time from
  * "How this course works". With `onScript` it also asks for the display script, and
- * with `onStart` it ends by opening the learner's next unit.
+ * with `onStart` it ends by opening the learner's next day.
  */
 export function CourseGuide({
   open,
@@ -102,27 +102,27 @@ export function CourseGuide({
             <h2 id="n5-guide-title" ref={heading} tabIndex={-1}>
               Welcome to your Japanese course
             </h2>
-            <p className="n5-guide-lead">You&apos;ll learn JLPT N5 Japanese from the start: the two kana alphabets first, then grammar and words, the N5 kanji, and a mock test.</p>
+            <p className="n5-guide-lead">You&apos;ll learn JLPT N5 Japanese from the start, one class of about an hour a day: a few new kana or kanji, plus an everyday conversation or a grammar point.</p>
             <ul className="n5-guide-facts">
               <li>
                 <Icon name="layers" size={18} />
                 <span>
-                  <strong>34 units in 5 sections</strong>
-                  <small>Kana, core grammar and words, saying more, kanji, and the exam.</small>
+                  <strong>41 days in 5 sections</strong>
+                  <small>Hiragana, katakana, grammar and words with kanji, then reading, listening and a mock test.</small>
                 </span>
               </li>
               <li>
                 <Icon name="type" size={18} />
                 <span>
-                  <strong>Kana first</strong>
-                  <small>Units 1 to 8 teach hiragana and katakana by reading words you already know.</small>
+                  <strong>A little script every day</strong>
+                  <small>About five new kana a day on days 1 to 20, and about five kanji a day on days 21 to 40.</small>
                 </span>
               </li>
               <li>
                 <Icon name="clock" size={18} />
                 <span>
-                  <strong>About 30 minutes per unit</strong>
-                  <small>Do one unit a day, or at your own pace.</small>
+                  <strong>About an hour a day</strong>
+                  <small>One day at a time. Run yesterday&apos;s Drill again before you start.</small>
                 </span>
               </li>
             </ul>
@@ -144,7 +144,7 @@ export function CourseGuide({
                     <span data-owned-japanese lang={s === "kana" ? "ja" : undefined} className="n5-guide-sample">
                       {s === "romaji" ? "konnichiwa" : "こんにちは"}
                     </span>
-                    <small>{s === "romaji" ? "Japanese in Latin letters. The kana units still show kana." : "Hiragana and katakana. The goal once you've done units 1 to 8."}</small>
+                    <small>{s === "romaji" ? "Japanese in Latin letters. Kana of the day still shows kana." : "Hiragana and katakana. The goal once you've done day 20."}</small>
                   </label>
                 ))}
               </fieldset>
@@ -157,7 +157,7 @@ export function CourseGuide({
         {index === 2 && (
           <>
             <h2 id="n5-guide-title" ref={heading} tabIndex={-1}>
-              Every unit has up to four steps
+              Every day has four steps
             </h2>
             <p className="n5-guide-lead">Follow them in order. The steps build on each other, but nothing is locked.</p>
             <ol className="n5-guide-steps">
@@ -175,20 +175,20 @@ export function CourseGuide({
                 </li>
               ))}
             </ol>
-            <p className="n5-muted">Kana and kanji units skip Speak.</p>
+            <p className="n5-muted">About an hour in all.</p>
           </>
         )}
         {index === 3 && (
           <>
             <h2 id="n5-guide-title" ref={heading} tabIndex={-1}>
-              Hiragana first, then everything else
+              A few kana a day, and something to say
             </h2>
-            <p className="n5-guide-lead">The JLPT is printed in kana and kanji, so the scripts come before anything else.</p>
+            <p className="n5-guide-lead">Each of days 1 to 20 pairs a few new kana with an everyday conversation, so you can use something the same day.</p>
             <ul className="n5-guide-list">
-              <li>Units 1 to 6 teach hiragana and units 7 and 8 katakana. The reading practice uses words you already know, so the only new thing is the script.</li>
-              <li>Kana units always show kana, even if you chose romaji.</li>
-              <li>After unit 8, switch the display to Kana. Typed answers then need a Japanese keyboard: on a Mac, add the Japanese Romaji input and type ka to get か.</li>
-              <li>Units 27 to 31 teach the N5 kanji; units 32 to 34 are reading, listening and a mock test.</li>
+              <li>Days 1 to 13 teach hiragana, about five a day; days 14 to 19 katakana; day 20 reviews them all.</li>
+              <li>Kana of the day always shows kana, even if you chose romaji. The conversation follows your display setting.</li>
+              <li>After day 20, switch the display to Kana. Typed answers then need a Japanese keyboard: on a Mac, add the Japanese Romaji input and type ka to get か.</li>
+              <li>Days 21 to 40 teach grammar and words, each with about five kanji of the day. Day 41 is a mock test.</li>
             </ul>
           </>
         )}
@@ -199,7 +199,7 @@ export function CourseGuide({
             </h2>
             <ul className="n5-guide-list">
               <li>
-                <strong>Pass a unit</strong>{" "}by scoring 80% in Practice. Retake it as often as you like.
+                <strong>Pass a day</strong>{" "}by scoring 80% in Practice. Retake it as often as you like.
               </li>
               <li>
                 <strong>Speaking counts</strong>{" "}once you&apos;ve spoken at least three replies aloud to Haru. Typed replies are still good practice.
@@ -210,7 +210,7 @@ export function CourseGuide({
             </ul>
             <div className="n5-guide-first">
               <span className="n5-eyebrow">Your first session</span>
-              <p>Start with Unit 1: Learn, Drill and Practice take about 20 minutes. Run the Drill again the next day before Unit 2.</p>
+              <p>Start with Day 1: about an hour from Learn to Speak. Tomorrow, run Day 1&apos;s Drill again before Day 2.</p>
             </div>
           </>
         )}
@@ -249,7 +249,7 @@ export function CourseGuide({
   );
 }
 
-/** What to do on this step, with the reason behind its place in the unit. */
+/** What to do on this step, with the reason behind its place in the day. */
 export function StepGuide({ step, position, total, onGuide }: { step: StepId; position: number; total: number; onGuide?: () => void }) {
   return (
     <aside className="n5-step-guide" aria-label="What to do in this step">

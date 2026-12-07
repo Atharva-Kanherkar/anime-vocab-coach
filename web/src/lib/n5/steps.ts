@@ -1,21 +1,21 @@
 import type { N5Course, N5LessonProgress } from "../../../../shared/n5/contracts";
 
-/** The steps of a unit, in order. Kana and kanji units stop after Practice. */
+/** The steps of a day, in order: about an hour in all. */
 export type StepId = "learn" | "drill" | "practice" | "speak";
 export const STEP_INFO: Record<StepId, { label: string; minutes: number; blurb: string }> = {
-  learn: { label: "Learn", minutes: 10, blurb: "Notes, flashcards with audio, grammar and a model dialogue" },
-  drill: { label: "Drill", minutes: 4, blurb: "Quick recognition rounds with instant feedback" },
-  practice: { label: "Practice", minutes: 10, blurb: "Graded quiz plus short typed answers" },
-  speak: { label: "Speak", minutes: 5, blurb: "A short conversation with Haru, your AI partner" },
+  learn: { label: "Learn", minutes: 20, blurb: "Today's kana or kanji, then notes, phrases with audio, grammar and a model conversation" },
+  drill: { label: "Drill", minutes: 10, blurb: "Quick recognition rounds with instant feedback" },
+  practice: { label: "Practice", minutes: 20, blurb: "Graded quiz plus short typed answers" },
+  speak: { label: "Speak", minutes: 10, blurb: "A short conversation with Haru, your AI partner" },
 };
 /** What to do on each step, and why it sits where it does. Shown on the step and in the course guide. */
 export const STEP_GUIDE: Record<StepId, { todo: string; why: string }> = {
   learn: {
-    todo: "Read the lesson notes, flip each card and play its audio, then read the grammar and the model conversation. Press “I've studied these” when you're done.",
+    todo: "Start with today's kana or kanji: say each one aloud and write it on paper. Then read the notes, flip each phrase card and play its audio, and read the grammar and the model conversation. Press “I've studied these” when you're done.",
     why: "You can't recall what you never took in. A few focused minutes here make every later step faster.",
   },
   drill: {
-    todo: "Answer quick rounds of questions on this unit's cards. Run it again until you get them all right, and again the next day.",
+    todo: "Answer quick rounds of questions on today's cards. Run it again until you get them all right, and once more tomorrow before the next day.",
     why: "Recalling a word or a kana, not just reading it, is what makes it stick.",
   },
   practice: {
@@ -28,24 +28,27 @@ export const STEP_GUIDE: Record<StepId, { todo: string; why: string }> = {
   },
 };
 export type UnitKind = N5Course["units"][number]["kind"];
+const ALL_STEPS: readonly StepId[] = ["learn", "drill", "practice", "speak"];
+/** Every day has all four steps; the kind only changes what Learn teaches. */
+const KIND_STEPS: Record<UnitKind, readonly StepId[]> = { kana: ALL_STEPS, study: ALL_STEPS, final: ALL_STEPS };
 export function stepsFor(kind: UnitKind): StepId[] {
-  return kind === "kana" || kind === "kanji" ? ["learn", "drill", "practice"] : ["learn", "drill", "practice", "speak"];
+  return [...KIND_STEPS[kind]];
 }
 
 export interface Section { title: string; range: readonly [number, number] }
 export const SECTIONS: readonly Section[] = [
-  { title: "Hiragana and katakana", range: [1, 8] },
-  { title: "Core grammar and words", range: [9, 17] },
-  { title: "Saying more", range: [18, 26] },
-  { title: "The N5 kanji", range: [27, 31] },
-  { title: "Reading, listening and the mock test", range: [32, 34] },
+  { title: "Hiragana and everyday Japanese", range: [1, 13] },
+  { title: "Katakana and more conversations", range: [14, 20] },
+  { title: "Grammar and words, with kanji", range: [21, 29] },
+  { title: "Saying more, with kanji", range: [30, 38] },
+  { title: "Reading, listening and the mock test", range: [39, 41] },
 ];
 export function sectionIndex(unit: number): number {
   const index = SECTIONS.findIndex((s) => unit >= s.range[0] && unit <= s.range[1]);
   return index === -1 ? SECTIONS.length - 1 : index;
 }
-const KIND_LABEL: Record<UnitKind, string> = { kana: "Kana", study: "Study unit", kanji: "Kanji", final: "Final · mock JLPT N5" };
-/** The short line under a unit title. */
+const KIND_LABEL: Record<UnitKind, string> = { kana: "Kana + conversation", study: "Study + kanji", final: "Final · mock JLPT N5" };
+/** The short line under a day's title. */
 export function unitLabel(unit: Pick<N5Course["units"][number], "kind">): string {
   return KIND_LABEL[unit.kind];
 }

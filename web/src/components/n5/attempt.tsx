@@ -80,9 +80,9 @@ function Results({ attempt, lesson, ownerId }: { attempt: N5Attempt; lesson: N5L
       <section className="n5-hero n5-results-hero">
         <div>
           <p className="n5-eyebrow">
-            Unit {lesson?.unit ?? ""} · {attempt.script} practice
+            Day {lesson?.unit ?? ""} · {attempt.script} practice
           </p>
-          <h1>{result.passed ? "Unit passed." : "Good practice. Let's close the gaps."}</h1>
+          <h1>{result.passed ? "Day passed." : "Good practice. Let's close the gaps."}</h1>
           <p className="n5-lead">
             {result.passed
               ? "You cleared the 80% gate. Speak with Haru to lock it in, then move on."
@@ -131,14 +131,14 @@ function Results({ attempt, lesson, ownerId }: { attempt: N5Attempt; lesson: N5L
         <div className="n5-actions">
           {lesson?.nextLessonId && result.passed && (
             <Link className="n5-primary" href={`/app/n5/lessons/${lesson.nextLessonId}`}>
-              Next unit <Icon name="arrow-right" />
+              Next day <Icon name="arrow-right" />
             </Link>
           )}
           <Link className={result.passed ? "n5-secondary" : "n5-primary"} href={`/app/n5/speak/${attempt.lessonId}`}>
             Speak with Haru
           </Link>
           <Link className="n5-secondary" href={`/app/n5/lessons/${attempt.lessonId}${result.passed ? "" : "#drill"}`}>
-            {result.passed ? "Back to unit" : "Drill and try again"}
+            {result.passed ? "Back to the day" : "Drill and try again"}
           </Link>
           <Link href="/app/n5">Course home</Link>
         </div>
@@ -405,7 +405,7 @@ function AttemptForm({ initial, lesson, ownerId }: { initial: N5Attempt; lesson:
     <PlayerShell ownerId={ownerId} lessonId={lesson.id} step="practice">
       <section className="n5-hero n5-quiz-hero">
         <p className="n5-eyebrow">
-          Unit {lesson.unit} practice · {initial.script}
+          Day {lesson.unit} practice · {initial.script}
         </p>
         <h1>{lesson.title}</h1>
         <div className="n5-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered} aria-label={`${answered} of ${total} answered`}>

@@ -129,20 +129,20 @@ async function stop() {
   await done;
   clearTimeout(timeout);
 }
-// Unit 1 is hiragana (choices only); unit 9, the first grammar unit, has typed answers and speaking.
-const LESSON = "n5-study-u09";
+// Day 1 is the first kana day; day 21, the first grammar day, adds kanji of the day.
+const LESSON = "n5-day-21";
 const lessonPath = `/app/n5/lessons/${LESSON}`;
 const lessonReady = (page) => page.getByRole("navigation", { name: "Lesson steps" }).waitFor();
-const practiceReady = (page) => page.getByText(/Unit 9 practice/).waitFor();
+const practiceReady = (page) => page.getByText(/Day 21 practice/).waitFor();
 const toPractice = (page) => page.getByRole("navigation", { name: "Lesson steps" }).getByRole("button", { name: /Practice/ }).click();
 const resultsReady = async (page) => {
   await page.waitForURL("**/results/*");
-  await page.getByRole("heading", { name: /Unit passed\.|Good practice/ }).waitFor();
+  await page.getByRole("heading", { name: /Day passed\.|Good practice/ }).waitFor();
 };
 const goQuestion = (page, n) => page.getByRole("button", { name: new RegExp(`^Question ${n}(,|$)`) }).click();
 // The review screen saves any unsaved answers, like the old explicit save.
 const save = (page) => page.locator(".n5-qnav button").last().click();
-const W1 = 13;
+const W1 = 16;
 async function fill(page, script) {
   const answers = correctAnswers(script);
   const lesson = await page.evaluate(async (id) => (await fetch(`/api/n5/lessons/${id}`)).json(), LESSON);
@@ -222,10 +222,10 @@ try {
   const scriptPage = await scriptContext.newPage();
   scriptPage.setDefaultNavigationTimeout(120000);
   await scriptPage.goto(base + "/app/n5");
-  await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).waitFor();
+  await scriptPage.getByRole("button", { name: "Continue: Day 1" }).waitFor();
   // Another authenticated tab changes the enrolment behind the open hub.
   await app.request("/enrolments", { token, body: { trackId: "n5-study", script: "kana", idempotencyKey: "other-tab-enrolment" } });
-  await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).click();
+  await scriptPage.getByRole("button", { name: "Continue: Day 1" }).click();
   await lessonReady(scriptPage);
   assert.equal(new URL(scriptPage.url()).searchParams.get("script"), "romaji");
   assert.equal((await (await app.request("/me/progress", { token })).json()).enrolment.script, "romaji");
@@ -235,11 +235,11 @@ try {
     assert.equal((await route.fetch()).status(), 200);
     await route.abort("failed");
   });
-  await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).click();
+  await scriptPage.getByRole("button", { name: "Continue: Day 1" }).click();
   await scriptPage.locator(".n5-error").waitFor();
   await scriptPage.unroute("**/api/n5/enrolments");
   await scriptPage.getByRole("radio", { name: /Romaji/ }).check();
-  await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).click();
+  await scriptPage.getByRole("button", { name: "Continue: Day 1" }).click();
   await lessonReady(scriptPage);
   assert.match(await scriptPage.locator(".n5-unit-head .n5-eyebrow").innerText(), /romaji/i);
   assert.equal((await (await app.request("/me/progress", { token })).json()).enrolment.script, "romaji");
@@ -257,14 +257,14 @@ try {
   assert.equal(lostStart.script, "romaji");
   await scriptPage.goto(base + "/app/n5");
   await scriptPage.getByRole("radio", { name: /Kana/ }).check();
-  await scriptPage.getByRole("button", { name: "Continue: Unit 1" }).click();
+  await scriptPage.getByRole("button", { name: "Continue: Day 1" }).click();
   await lessonReady(scriptPage);
   await scriptPage.getByRole("button", { name: "Start another practice" }).click();
-  await scriptPage.getByText(/Unit 1 practice · kana/).waitFor();
+  await scriptPage.getByText(/Day 1 practice · kana/).waitFor();
   const kanaId = new URL(scriptPage.url()).pathname.split("/").pop();
   assert.notEqual(kanaId, lostStart.id);
   assert.equal((await (await app.request(`/attempts/${kanaId}`, { token })).json()).script, "kana");
-  await scriptPage.goto(base + "/app/n5/lessons/n5-study-u01?script=kana");
+  await scriptPage.goto(base + "/app/n5/lessons/n5-day-01?script=kana");
   await scriptPage.getByRole("button", { name: "Start another practice" }).waitFor();
   await app.request("/enrolments", { token, body: { trackId: "n5-study", script: "romaji", idempotencyKey: "other-tab-before-start" } });
   await scriptPage.getByRole("button", { name: "Start another practice" }).click();
@@ -309,7 +309,7 @@ try {
     await page
       .getByRole("heading", { name: "Japanese for Beginners: JLPT N5", level: 1 })
       .waitFor();
-    assert.match(await page.locator(".n5-about").innerText(), /Units 1 to 8 teach hiragana and katakana/);
+    assert.match(await page.locator(".n5-about").innerText(), /Days 1 to 20 each teach a few kana/);
     assert.doesNotMatch(await page.locator("body").innerText(), /Your Lie in April|episode/i);
     // First visit opens the course guide once.
     const guide = page.locator("dialog.n5-guide");
@@ -317,10 +317,10 @@ try {
     if (script === "romaji") {
       await guide.getByRole("button", { name: "Next" }).click();
       assert.ok(await guide.getByRole("button", { name: "Next" }).isDisabled());
-      await guide.getByRole("radio", { name: /Romaji/ }).check();
+      await guide.getByRole("radio", { name: /^Romaji/ }).check();
       for (let i = 0; i < 3; i++) await guide.getByRole("button", { name: "Next" }).click();
       await guide.getByRole("heading", { name: "Passing and progress" }).waitFor();
-      await guide.getByRole("button", { name: "Start Unit 1" }).click();
+      await guide.getByRole("button", { name: "Start Day 1" }).click();
     } else {
       await guide.getByRole("button", { name: "Skip guide" }).click();
       await guide.waitFor({ state: "hidden" });
@@ -337,21 +337,21 @@ try {
           .getByRole("radio", { name: script === "kana" ? /Kana/ : /Romaji/ })
           .isChecked(),
       );
-      await page.getByRole("button", { name: "Start Unit 1" }).click();
+      await page.getByRole("button", { name: "Start Day 1" }).click();
     }
     await lessonReady(page);
-    // Unit 1 is hiragana: three steps, and kana on the cards whatever the display setting.
-    await page.getByText("Step 1 of 3: Learn").waitFor();
-    assert.equal((await page.locator(".n5-flashcard-face strong").innerText()).trim(), "あ");
+    // Day 1: four steps, and the kana of the day in kana whatever the display setting.
+    await page.getByText("Step 1 of 4: Learn").waitFor();
+    assert.equal((await page.locator("[data-deck=kana] .n5-flashcard-face strong").innerText()).trim(), "あ");
     await page.locator(".n5-notes").first().waitFor();
     // Learn: real audio through the gateway, flashcard flip.
-    const firstWord = (await page.locator(".n5-flashcard-face strong").innerText()).trim();
+    const firstWord = (await page.locator("[data-deck=kana] .n5-flashcard-face strong").innerText()).trim();
     const audio = page.waitForResponse((r) => r.url().includes("/api/n5/audio/"));
-    await page.getByRole("button", { name: `Play ${firstWord}`, exact: true }).click();
+    await page.locator("[data-deck=kana]").getByRole("button", { name: `Play ${firstWord}`, exact: true }).click();
     const audioResponse = await audio;
     assert.equal(audioResponse.status(), 200);
     assert.equal(audioResponse.headers()["content-type"], "audio/mpeg");
-    await page.getByRole("button", { name: "Show the meaning" }).click();
+    await page.locator("[data-deck=kana]").getByRole("button", { name: "Show the meaning" }).click();
     await page.locator(".n5-flashcard[data-flipped]").waitFor();
     await page.screenshot({ path: `${artifacts}/lesson-${script}.png`, fullPage: true });
     // Drill: instant feedback without server grading.
@@ -360,7 +360,7 @@ try {
     await page.locator(".n5-feedback").waitFor();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     check(`${script} learn audio and instant drill feedback`);
-    // Practice with typed answers happens on unit 9.
+    // Practice with typed answers happens on day 21.
     await page.goto(base + lessonPath);
     await lessonReady(page);
     await toPractice(page);
@@ -400,7 +400,7 @@ try {
       await app.db.prepare("SELECT COUNT(*) AS n FROM n5_enrolments").first()
     ).n;
     await page.goto(base + "/app/n5");
-    await page.getByRole("button", { name: "Continue: Unit 1" }).click();
+    await page.getByRole("button", { name: "Continue: Day 1" }).click();
     await lessonReady(page);
     await page.goto(base + lessonPath);
     await page
@@ -622,12 +622,12 @@ try {
         .click();
     }
     await resultsReady(page);
-    assert.match(await page.locator(".n5-score").innerText(), /12\s*\/\s*12/);
+    assert.match(await page.locator(".n5-score").innerText(), /15\s*\/\s*15/);
     assert.match(await page.locator("body").innerText(), /Not covered in this course/);
     // Writing feedback: reference matches need no model; kana's changed answer gets mock AI feedback.
     await page.getByText("This matches a model answer.", { exact: false }).first().waitFor();
     if (script === "kana") await page.locator('.n5-chip[data-verdict="close"]').waitFor();
-    assert.equal(await page.locator(".n5-review li[data-correct]").count(), 12);
+    assert.equal(await page.locator(".n5-review li[data-correct]").count(), 15);
     check(`${script} results show answer review and writing feedback`);
     const result = await (
       await app.request(`/attempts/${id}`, { token })
@@ -640,7 +640,7 @@ try {
           .prepare("SELECT COUNT(*) AS n FROM n5_review_events")
           .first()
       ).n,
-      12,
+      15,
     );
     await page.reload();
     await resultsReady(page);
@@ -660,7 +660,7 @@ try {
           token,
           body: {
             lessonId: LESSON,
-            contentVersion: "course-2",
+            contentVersion: "course-3",
             idempotencyKey: "stale-browser",
           },
         })
@@ -722,7 +722,7 @@ try {
         token,
         body: {
           lessonId: LESSON,
-          contentVersion: "course-2",
+          contentVersion: "course-3",
           idempotencyKey: `auth-recovery-${script}`,
         },
       })

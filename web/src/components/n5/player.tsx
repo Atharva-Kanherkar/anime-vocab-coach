@@ -8,8 +8,8 @@ import { SECTIONS, STEP_INFO, completedSteps, readLocalSteps, sectionIndex, step
 import { courseRequest, useCourse } from "./common";
 
 /**
- * Back and forward through a unit's steps, pinned to the bottom of the player.
- * At either end it continues to the previous or next unit.
+ * Back and forward through a day's steps, pinned to the bottom of the player.
+ * At either end it continues to the previous or next day.
  */
 export function StepBar({ lessonId, steps, step, onStep, previousLessonId, nextLessonId }: { lessonId: string; steps: StepId[]; step: StepId; onStep?: (step: StepId) => void; previousLessonId: string | null; nextLessonId: string | null }) {
   const position = steps.indexOf(step);
@@ -34,7 +34,7 @@ export function StepBar({ lessonId, steps, step, onStep, previousLessonId, nextL
           ) : previousLessonId ? (
             <Link className="n5-secondary" href={`/app/n5/lessons/${previousLessonId}`}>
               <Icon name="chevron-left" size={18} />
-              <span><small>Previous</small>Unit</span>
+              <span><small>Previous</small>Day</span>
             </Link>
           ) : null}
         </div>
@@ -48,7 +48,7 @@ export function StepBar({ lessonId, steps, step, onStep, previousLessonId, nextL
             target(following, true, <><span><small>Next</small>{STEP_INFO[following].label}</span><Icon name="chevron-right" size={18} /></>)
           ) : nextLessonId ? (
             <Link className="n5-primary" href={`/app/n5/lessons/${nextLessonId}`}>
-              <span><small>Next</small>Unit</span>
+              <span><small>Next</small>Day</span>
               <Icon name="chevron-right" size={18} />
             </Link>
           ) : null}
@@ -97,7 +97,7 @@ function CourseSidebar({ overview, ownerId, lessonId, step, localDone, onStep }:
       <div className="n5-side-head">
         <strong>Course content</strong>
         <span className="n5-muted">
-          {passed} of {course.units.length} units passed · {percent}%
+          {passed} of {course.units.length} days passed · {percent}%
         </span>
         <span className="n5-bar" aria-hidden>
           <span style={{ width: `${percent}%` }} />

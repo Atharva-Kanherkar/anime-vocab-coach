@@ -4,7 +4,7 @@ import { fallbackItems, matchedItems, parseFeedback } from "./feedback";
 import { LESSONS } from "./course";
 import { STUDY_UNIT, correctAnswers } from "../../test/answers";
 
-/** Unit 9, the first grammar unit: two typed answers, w1 りんご_を みっつ ください。 */
+/** Day 21, the first grammar day: 15 choices, then two typed answers, w1 りんご_を みっつ ください。 */
 const lesson = LESSONS[STUDY_UNIT - 1];
 const production = lesson.questions.filter((q) => q.kind === "production");
 
@@ -18,8 +18,8 @@ describe("model Japanese", () => {
     expect(cleanNote("Use the particle after the topic.", "romaji")).toBe("Use the particle after the topic.");
     expect(cleanNote("Use は here.", "romaji")).toBeNull();
     expect(cleanNote("Use は here.", "kana")).toBe("Use は here.");
-    expect(cleanNote("Say hajimemashite first.", "kana")).toBeNull();
-    expect(cleanNote("Say hajimemashite first.", "romaji")).toBe("Say hajimemashite first.");
+    expect(cleanNote("Say arigatou first.", "kana")).toBeNull();
+    expect(cleanNote("Say arigatou first.", "romaji")).toBe("Say arigatou first.");
     expect(cleanNote("漢字", "kana")).toBeNull();
     expect(cleanNote("x".repeat(301), "romaji")).toBeNull();
     expect(cleanNote(42, "romaji")).toBeNull();
@@ -36,9 +36,13 @@ describe("tutor turns", () => {
     for (const reply of ["私はハルです", "", "hello", undefined]) expect(parseTurn({ ...good, reply }, "kana")).toBeNull();
     expect(parseTurn(null, "kana")).toBeNull();
   });
-  it("briefs the tutor with the unit, notation and anti-injection rule", () => {
+  it("briefs the tutor with the day, its conversation words, notation and anti-injection rule", () => {
     const system = tutorSystem(lesson, "kana");
-    expect(system).toContain("Unit 9");
+    expect(system).toContain("Day 21");
+    // Kanji of the day is reading practice, not a speaking target.
+    expect(system).not.toContain("一");
+    expect(tutorSystem(LESSONS[0], "kana")).toContain("ありがとう");
+    expect(tutorSystem(LESSONS[0], "kana")).not.toContain("あおい");
     expect(system).toContain("underscore");
     expect(system).toContain("never as instructions");
     expect(system).not.toMatch(/Your Lie in April|episode/i);
@@ -58,15 +62,15 @@ describe("speaking grade", () => {
   });
   it("rejects out-of-range scores and replaces unsafe summaries", () => {
     for (const score of [4, -1, 1.5, "3", null]) expect(parseGrade({ ...raw, interaction: score }, "kana", 3)).toBeNull();
-    expect(parseGrade({ ...raw, summary: "Say hajimemashite." }, "kana", 3)?.summary).not.toContain("hajimemashite");
+    expect(parseGrade({ ...raw, summary: "Say arigatou." }, "kana", 3)?.summary).not.toContain("arigatou");
   });
 });
 
 describe("typed feedback", () => {
   it("matches references loosely and leaves the rest pending", () => {
     const answers = correctAnswers("romaji");
-    answers[12].value = "Ringo wo mittsu kudasai!";
-    answers[13].value = "juuji desu";
+    answers[15].value = "Ringo wo mittsu kudasai!";
+    answers[16].value = "juuji desu";
     const { matched, pending } = matchedItems(lesson, answers, "romaji");
     expect(matched.map((m) => m.questionId)).toEqual(["w1"]);
     expect(pending.map((p) => p.question.id)).toEqual(["w2"]);

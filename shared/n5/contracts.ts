@@ -10,10 +10,16 @@ export interface N5Catalog {
   tracks: readonly N5Track[];
 }
 /**
- * kana: teaches hiragana or katakana; always shown in kana, no typed answers or speaking.
- * kanji: teaches N5 kanji; cards show the kanji. study: grammar and word units. final: the mock.
+ * Each unit is one day of about an hour.
+ * kana: days 1-20, a few new kana plus an everyday conversation.
+ * study: a grammar or word day with kanji of the day. final: the mock test.
  */
-export type N5UnitKind = "kana" | "study" | "kanji" | "final";
+export type N5UnitKind = "kana" | "study" | "final";
+/**
+ * Marks a card or note as kana of the day (always shown in kana, whatever the script)
+ * or kanji of the day (the card shows the kanji). Absent for the day's main content.
+ */
+export type N5CardGroup = "kana" | "kanji";
 export interface N5Course {
   apiVersion: 1; courseId: string; contentVersion: string;
   /** The track these units belong to; older servers omit it (Your Lie in April). */
@@ -74,7 +80,7 @@ export interface N5Lesson {
   canDo: string;
   /** Detailed teaching notes shown before the words; empty for anime units. */
   notes?: N5Note[];
-  vocabulary: { id: string; reading: string; meaning: string; audio: string }[];
+  vocabulary: { id: string; reading: string; meaning: string; audio: string; group?: N5CardGroup }[];
   grammar: { id: string; title: string; explanation: string; example: string; examples: N5Spoken[] }[];
   dialogue: (N5Spoken & { speaker: "A" | "B" })[];
   watchLinks: N5WatchLink[];
@@ -90,6 +96,7 @@ export interface N5Note {
   examples: N5Spoken[];
   /** A common wrong belief, then the correction. */
   trap?: string;
+  group?: N5CardGroup;
 }
 export interface N5Answer { questionId: string; value: string }
 export interface N5Result {

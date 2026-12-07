@@ -21,10 +21,10 @@ const BLACK = [
 export const MELODY = [0, 0, 4, 4, 5, 5, 4, -1, 3, 3, 2, 2, 1, 1, 0, -1, -1] as const;
 export const TIPS = [
   "Tap a word card to flip it, and press 0.7× to hear it slowly.",
-  "Score 80% in Practice to pass a unit.",
+  "Score 80% in Practice to pass the day.",
   "Speak at least three replies aloud for speaking to count.",
   "Number keys 1 to 3 answer quiz questions.",
-  "Each unit links to official services that stream the episode in your region.",
+  "Run yesterday's Drill again before you start a new day.",
   "Stuck on a word in the quiz? The review explains every answer.",
 ] as const;
 
