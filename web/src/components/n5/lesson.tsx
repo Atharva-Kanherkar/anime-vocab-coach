@@ -92,16 +92,14 @@ function LessonContent({
   const position = steps.indexOf(step);
   const sectionNumber = sectionIndex(lesson.unit);
   const section = SECTIONS[sectionNumber];
-  // Kana units always show kana, whatever the display setting.
-  const ja = lesson.script === "kana" || lesson.kind === "kana" ? "ja" : undefined;
   return (
     <PlayerShell ownerId={ownerId} lessonId={lesson.id} step={step} localDone={local} onStep={go}>
       <header className="n5-unit-head">
         <nav className="n5-crumbs n5-crumbs-light" aria-label="Breadcrumb">
-          <Link href="/app/n5">Course home</Link> <span aria-hidden>›</span> Section {sectionNumber + 1}: {section.title} <span aria-hidden>›</span> Unit {lesson.unit}
+          <Link href="/app/n5">Course home</Link> <span aria-hidden>›</span> Section {sectionNumber + 1}: {section.title} <span aria-hidden>›</span> Day {lesson.unit}
         </nav>
         <p className="n5-eyebrow">
-          Unit {lesson.unit} · {unitLabel(lesson)} · {lesson.script}
+          Day {lesson.unit} · {unitLabel(lesson)} · about an hour · {lesson.script}
         </p>
         <h1>{lesson.title}</h1>
         <p className="n5-lead">{lesson.canDo}</p>
@@ -143,7 +141,6 @@ function LessonContent({
         {step === "learn" && (
           <Learn
             lesson={lesson}
-            ja={ja}
             onDone={() => {
               complete("learn");
               go("drill");
@@ -167,16 +164,162 @@ function LessonContent({
   );
 }
 
-function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: () => void }) {
+type Card = N5Lesson["vocabulary"][number];
+type Note = NonNullable<N5Lesson["notes"]>[number];
+/** lang="ja" only on text in Japanese script; kana of the day shows kana even for a romaji learner. */
+const langOf = (text: string) => (/[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? "ja" : undefined);
+/** Device-speech fallback only for kana text, never romaji or kanji. */
+const kanaOf = (text: string) => (/[\u3040-\u30ff]/.test(text) && !/[\u4e00-\u9fff]/.test(text) ? text : undefined);
+
+function NotePanel({ note, eyebrow }: { note: Note; eyebrow: string }) {
+  return (
+    <section className="n5-panel n5-notes">
+      <p className="n5-eyebrow">{eyebrow}</p>
+      <h2 lang={langOf(note.heading)}>{note.heading}</h2>
+      {note.body.map((p) => (
+        <p key={p}>{p}</p>
+      ))}
+      {note.table && (
+        <div className="n5-note-table">
+          <table>
+            <thead>
+              <tr>
+                {note.table.head.map((h, i) => (
+                  <th key={i} scope="col">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {note.table.rows.map((row, i) => (
+                <tr key={i}>
+                  {row.map((cell, j) => (
+                    <td key={j} lang={langOf(cell)}>
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {note.examples.length > 0 && (
+        <ul className="n5-examples">
+          {note.examples.map((e) => (
+            <li key={e.audio}>
+              <PlayButton path={`/audio/${e.audio}`} label={e.text} kana={kanaOf(e.text)} compact />
+              <span>
+                <strong data-owned-japanese lang={langOf(e.text)}>
+                  {e.text}
+                </strong>
+                <small>{e.english}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {note.trap && (
+        <p className="n5-callout n5-trap">
+          <strong>Watch out:</strong> {note.trap}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** One flashcard deck: tap to flip, arrows to move, and the full list underneath. */
+function Deck({ id, title, noun, cards }: { id: string; title: string; noun: string; cards: Card[] }) {
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const [english, setEnglish] = useState(false);
-  const card = lesson.vocabulary[index];
-  const kana = lesson.script === "kana";
+  const card = cards[index];
   function move(delta: number) {
     setFlipped(false);
-    setIndex((i) => (i + delta + lesson.vocabulary.length) % lesson.vocabulary.length);
+    setIndex((i) => (i + delta + cards.length) % cards.length);
   }
+  if (!cards.length) return null;
+  return (
+    <section className="n5-panel" aria-labelledby={`n5-${id}-title`} data-deck={id}>
+      <div className="n5-row">
+        <h2 id={`n5-${id}-title`}>{title}</h2>
+        <span className="n5-muted">
+          {noun} {index + 1} of {cards.length}
+          <span className="n5-keys-hint"> · use the arrow keys</span>
+        </span>
+      </div>
+      {card && (
+        <div
+          className="n5-flashcard"
+          data-flipped={flipped || undefined}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") move(1);
+            if (e.key === "ArrowLeft") move(-1);
+          }}
+        >
+          <button type="button" className="n5-card-arrow" onClick={() => move(-1)} aria-label={`Previous ${noun.toLowerCase()}`}>
+            <Icon name="chevron-left" size={22} />
+          </button>
+          <div className="n5-flashcard-stage">
+            <button type="button" className="n5-flashcard-face" key={card.id} onClick={() => setFlipped((f) => !f)} aria-label={flipped ? `Show the ${noun.toLowerCase()}` : "Show the meaning"}>
+              <strong data-owned-japanese lang={langOf(card.reading)}>
+                {card.reading}
+              </strong>
+              <span className="n5-flashcard-meaning" aria-live="polite">
+                {flipped ? card.meaning : "Tap to reveal the meaning"}
+              </span>
+            </button>
+            <div className="n5-flashcard-audio">
+              <PlayButton path={`/audio/${card.audio}`} label={card.reading} kana={kanaOf(card.reading)} />
+            </div>
+          </div>
+          <button type="button" className="n5-card-arrow" onClick={() => move(1)} aria-label={`Next ${noun.toLowerCase()}`}>
+            <Icon name="chevron-right" size={22} />
+          </button>
+        </div>
+      )}
+      <ol className="n5-card-dots" aria-label={title}>
+        {cards.map((v, i) => (
+          <li key={v.id}>
+            <button
+              type="button"
+              aria-label={`${noun} ${i + 1}`}
+              aria-current={i === index ? "true" : undefined}
+              onClick={() => {
+                setFlipped(false);
+                setIndex(i);
+              }}
+            />
+          </li>
+        ))}
+      </ol>
+      <details className="n5-wordlist">
+        <summary>
+          All {cards.length} {title.toLowerCase()}
+        </summary>
+        <ul>
+          {cards.map((v) => (
+            <li key={v.id}>
+              <strong data-owned-japanese lang={langOf(v.reading)}>
+                {v.reading}
+              </strong>
+              <span>{v.meaning}</span>
+              <PlayButton path={`/audio/${v.audio}`} label={v.reading} kana={kanaOf(v.reading)} compact slow={false} />
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+function Learn({ lesson, onDone }: { lesson: N5Lesson; onDone: () => void }) {
+  const [english, setEnglish] = useState(false);
+  const notes = lesson.notes ?? [];
+  const group = (g?: "kana" | "kanji") => ({ notes: notes.filter((n) => n.group === g), cards: lesson.vocabulary.filter((v) => v.group === g) });
+  const kana = group("kana");
+  const kanji = group("kanji");
+  const main = group(undefined);
   async function playAll() {
     for (const line of lesson.dialogue) {
       try {
@@ -188,129 +331,18 @@ function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: 
   }
   return (
     <>
-      {(lesson.notes ?? []).map((note) => (
-        <section key={note.heading} className="n5-panel n5-notes">
-          <p className="n5-eyebrow">Lesson notes</p>
-          <h2>{note.heading}</h2>
-          {note.body.map((p) => (
-            <p key={p}>{p}</p>
-          ))}
-          {note.table && (
-            <div className="n5-note-table">
-              <table>
-                <thead>
-                  <tr>
-                    {note.table.head.map((h, i) => (
-                      <th key={i} scope="col">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {note.table.rows.map((row, i) => (
-                    <tr key={i}>
-                      {row.map((cell, j) => (
-                        <td key={j}>
-                          {cell}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {note.examples.length > 0 && (
-            <ul className="n5-examples">
-              {note.examples.map((e) => (
-                <li key={e.audio}>
-                  <PlayButton path={`/audio/${e.audio}`} label={e.text} kana={kana ? e.text : undefined} compact />
-                  <span>
-                    <strong data-owned-japanese lang={ja}>
-                      {e.text}
-                    </strong>
-                    <small>{e.english}</small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {note.trap && (
-            <p className="n5-callout n5-trap">
-              <strong>Watch out:</strong> {note.trap}
-            </p>
-          )}
-        </section>
+      {kana.notes.map((note) => (
+        <NotePanel key={note.heading} note={note} eyebrow="Kana of the day" />
       ))}
-      <section className="n5-panel" aria-labelledby="n5-words-title">
-        <div className="n5-row">
-          <h2 id="n5-words-title">Words</h2>
-          <span className="n5-muted">
-            Word {index + 1} of {lesson.vocabulary.length}
-            <span className="n5-keys-hint"> · use the arrow keys</span>
-          </span>
-        </div>
-        {card && (
-          <div
-            className="n5-flashcard"
-            data-flipped={flipped || undefined}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowRight") move(1);
-              if (e.key === "ArrowLeft") move(-1);
-            }}
-          >
-            <button type="button" className="n5-card-arrow" onClick={() => move(-1)} aria-label="Previous word">
-              <Icon name="chevron-left" size={22} />
-            </button>
-            <div className="n5-flashcard-stage">
-              <button type="button" className="n5-flashcard-face" key={card.id} onClick={() => setFlipped((f) => !f)} aria-label={flipped ? "Show the word" : "Show the meaning"}>
-                <strong data-owned-japanese lang={ja}>
-                  {card.reading}
-                </strong>
-                <span className="n5-flashcard-meaning" aria-live="polite">
-                  {flipped ? card.meaning : "Tap to reveal the meaning"}
-                </span>
-              </button>
-              <div className="n5-flashcard-audio">
-                <PlayButton path={`/audio/${card.audio}`} label={card.reading} kana={kana ? card.reading : undefined} />
-              </div>
-            </div>
-            <button type="button" className="n5-card-arrow" onClick={() => move(1)} aria-label="Next word">
-              <Icon name="chevron-right" size={22} />
-            </button>
-          </div>
-        )}
-        <ol className="n5-card-dots" aria-label="Words">
-          {lesson.vocabulary.map((v, i) => (
-            <li key={v.id}>
-              <button
-                type="button"
-                aria-label={`Word ${i + 1}`}
-                aria-current={i === index ? "true" : undefined}
-                onClick={() => {
-                  setFlipped(false);
-                  setIndex(i);
-                }}
-              />
-            </li>
-          ))}
-        </ol>
-        <details className="n5-wordlist">
-          <summary>All {lesson.vocabulary.length} words</summary>
-          <ul>
-            {lesson.vocabulary.map((v) => (
-              <li key={v.id}>
-                <strong data-owned-japanese lang={ja}>
-                  {v.reading}
-                </strong>
-                <span>{v.meaning}</span>
-                <PlayButton path={`/audio/${v.audio}`} label={v.reading} kana={kana ? v.reading : undefined} compact slow={false} />
-              </li>
-            ))}
-          </ul>
-        </details>
-      </section>
+      <Deck id="kana" title="Kana of the day" noun="Card" cards={kana.cards} />
+      {kanji.notes.map((note) => (
+        <NotePanel key={note.heading} note={note} eyebrow="Kanji of the day" />
+      ))}
+      <Deck id="kanji" title="Kanji of the day" noun="Kanji" cards={kanji.cards} />
+      {main.notes.map((note) => (
+        <NotePanel key={note.heading} note={note} eyebrow="Lesson notes" />
+      ))}
+      <Deck id="words" title={kana.cards.length ? "Words and phrases" : "Words"} noun="Word" cards={main.cards} />
       {lesson.grammar.map((g) => (
         <section key={g.id} className="n5-panel n5-grammar">
           <p className="n5-eyebrow">Grammar</p>
@@ -319,9 +351,9 @@ function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: 
           <ul className="n5-examples">
             {g.examples.map((e) => (
               <li key={e.audio}>
-                <PlayButton path={`/audio/${e.audio}`} label={e.text} kana={kana ? e.text : undefined} compact />
+                <PlayButton path={`/audio/${e.audio}`} label={e.text} kana={kanaOf(e.text)} compact />
                 <span>
-                  <strong data-owned-japanese lang={ja}>
+                  <strong data-owned-japanese lang={langOf(e.text)}>
                     {e.text}
                   </strong>
                   <small>{e.english}</small>
@@ -347,9 +379,9 @@ function Learn({ lesson, ja, onDone }: { lesson: N5Lesson; ja?: string; onDone: 
           <ol className="n5-dialogue">
             {lesson.dialogue.map((line) => (
               <li key={line.audio} data-speaker={line.speaker}>
-                <PlayButton path={`/audio/${line.audio}`} label={line.text} kana={kana ? line.text : undefined} compact slow={false} />
+                <PlayButton path={`/audio/${line.audio}`} label={line.text} kana={kanaOf(line.text)} compact slow={false} />
                 <span>
-                  <strong data-owned-japanese lang={ja}>
+                  <strong data-owned-japanese lang={langOf(line.text)}>
                     {line.text}
                   </strong>
                   {english && <small>{line.english}</small>}
@@ -381,7 +413,6 @@ function DrillRun({ lesson, seed, onAgain, onDone }: { lesson: N5Lesson; seed: n
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState({ right: 0, tried: 0 });
   const round = rounds[index];
-  const ja = lesson.script === "kana" ? "ja" : undefined;
   useEffect(() => {
     if (round?.audio) playAudio(`/audio/${round.audio}`).catch(() => {});
   }, [round]);
@@ -423,7 +454,7 @@ function DrillRun({ lesson, seed, onAgain, onDone }: { lesson: N5Lesson; seed: n
           <PlayButton path={`/audio/${round.audio}`} label="the word" />
         </div>
       ) : (
-        <p className="n5-drill-prompt" data-owned-japanese={round.kind === "word" || undefined} lang={round.kind === "word" ? ja : undefined}>
+        <p className="n5-drill-prompt" data-owned-japanese={round.kind === "word" || undefined} lang={round.kind === "word" ? langOf(round.prompt) : undefined}>
           {round.prompt}
         </p>
       )}
@@ -438,7 +469,7 @@ function DrillRun({ lesson, seed, onAgain, onDone }: { lesson: N5Lesson; seed: n
             onClick={() => choose(option.id)}
           >
             <kbd aria-hidden>{i + 1}</kbd>
-            <span data-owned-japanese={option.japanese || undefined} lang={option.japanese ? ja : undefined}>
+            <span data-owned-japanese={option.japanese || undefined} lang={option.japanese ? langOf(option.label) : undefined}>
               {option.label}
             </span>
           </button>
@@ -451,7 +482,7 @@ function DrillRun({ lesson, seed, onAgain, onDone }: { lesson: N5Lesson; seed: n
             const card = cards.find((c) => c.id === round.cardId)!;
             return (
               <span>
-                <span data-owned-japanese lang={ja}>
+                <span data-owned-japanese lang={langOf(card.reading)}>
                   {card.reading}
                 </span>{" "}
                 = {card.meaning}
@@ -553,8 +584,8 @@ function Practice({
       <h2>{typed ? `${objective} questions and ${typed} short ${lesson.script === "romaji" ? "romaji" : "kana"} answers` : `${objective} questions`}</h2>
       <p>
         {lesson.kind === "kana"
-          ? "Reading and listening questions on this unit's kana, graded on the server. Score 80% to pass the unit."
-          : "Graded on the server. Score 80% to pass the unit. Typed answers get AI feedback after you finish."}
+          ? "Today's kana questions (always in kana), then the conversation. Graded on the server; score 80% to pass the day. Typed answers get AI feedback after you finish."
+          : "Graded on the server, including today's kanji. Score 80% to pass the day. Typed answers get AI feedback after you finish."}
       </p>
       {typed > 0 && lesson.script === "kana" && (
         <p className="n5-muted">Typed answers are in kana: turn on a Japanese keyboard (on a Mac, the Japanese Romaji input) and type the romaji; it turns into kana as you go.</p>
@@ -606,7 +637,7 @@ function SpeakIntro({ lesson, status }: { lesson: N5Lesson; status: N5LessonProg
         ))}
       </ul>
       <p>
-        Haru is an AI conversation partner who uses this unit&apos;s words. Hold the mic to talk or type your replies. You&apos;ll get a short rubric and one correction at the end.
+        Haru is an AI conversation partner who uses today&apos;s words. Hold the mic to talk or type your replies. You&apos;ll get a short rubric and one correction at the end.
       </p>
       {status && status.speaking !== "not_started" && (
         <p className="n5-muted">

@@ -98,16 +98,17 @@ describe("real Worker and D1 end-to-end", () => {
     expect((await app.db!.prepare("SELECT COUNT(*) AS n FROM n5_heard").first())?.n).toBe(0);
   });
 
-  it("starts with hiragana, shown in kana even for a romaji learner, and passes a kana unit", async () => {
+  it("starts with day 1: kana of the day in kana even for a romaji learner, the conversation in romaji", async () => {
     expect((await app.request("/enrolments", { body: enrol })).status).toBe(200);
     const overview = await (await app.request(`/courses/${COURSE_ID}`)).json();
     expect(overview.trackId).toBe(TRACK_ID);
     expect(overview.units).toHaveLength(LESSONS.length);
-    expect(overview.units.slice(0, 8).every((u: { kind: string }) => u.kind === "kana")).toBe(true);
+    expect(overview.units.slice(0, 20).every((u: { kind: string }) => u.kind === "kana")).toBe(true);
     const lesson = await (await app.request(`/lessons/${KANA_LESSON_ID}`)).json();
     expect(lesson).toMatchObject({ kind: "kana", script: "romaji", episodeId: null, watchLinks: [], previousLessonId: null, nextLessonId: LESSONS[1].id });
-    expect(lesson.vocabulary[0]).toMatchObject({ reading: "あ" });
-    expect(lesson.questions.every((q: { kind: string }) => q.kind === "choice")).toBe(true);
+    expect(lesson.vocabulary[0]).toMatchObject({ reading: "あ", group: "kana" });
+    expect(lesson.vocabulary.find((v: { group?: string }) => !v.group)).toMatchObject({ reading: "arigatou gozaimasu" });
+    expect(lesson.questions.map((q: { kind: string }) => q.kind)).toEqual([...Array(12).fill("choice"), "production", "production"]);
     expect(JSON.stringify(lesson)).not.toContain("correctOption");
     let progress = await (await app.request("/me/progress")).json();
     expect(progress.nextLessonId).toBe(KANA_LESSON_ID);
@@ -117,8 +118,9 @@ describe("real Worker and D1 end-to-end", () => {
     expect((await app.request(`/attempts/${fresh.id}/answers`, { body: { revision: 0, idempotencyKey: "kana-answer", answers } })).status).toBe(200);
     const finished = await (await app.request(`/attempts/${fresh.id}/finish`, { body: { revision: 1 } })).json();
     expect(finished.result).toMatchObject({ correct: 12, total: 12, objectivePercent: 100, passed: true });
-    // The review explains in kana too, whatever the attempt script.
-    expect(finished.review.find((r: { questionId: string }) => r.questionId === "q7").explanation).toContain("こ");
+    // Kana of the day is explained in kana whatever the attempt script; the conversation follows it.
+    expect(finished.review.find((r: { questionId: string }) => r.questionId === "k2").explanation).toContain("う");
+    expect(finished.review.find((r: { questionId: string }) => r.questionId === "q1").explanation).toContain("arigatou");
     progress = await (await app.request("/me/progress")).json();
     expect(progress.nextLessonId).toBe(LESSONS[1].id);
     for (const trackId of ["your-lie-in-april-2014", "spy-x-family-2022"]) expect((await app.request("/enrolments", { body: { ...enrol, trackId, idempotencyKey: trackId.slice(0, 20) } })).status).toBe(400);
@@ -143,9 +145,9 @@ describe("real Worker and D1 end-to-end", () => {
     const snapshot = { revision: 0, idempotencyKey: "answer", answers: correctAnswers(script as "romaji" | "kana") };
     expect(await (await app.request(`/attempts/${fresh.id}/answers`, { body: snapshot })).json()).toEqual({ attemptId: fresh.id, revision: 1 });
     const finished = await (await app.request(`/attempts/${fresh.id}/finish`, { body: { revision: 1 } })).json();
-    expect(finished).toMatchObject({ status: "complete", revision: 2, script, result: { correct: 12, objectivePercent: 100, passed: true, mastery: false, production: "needs_review", speaking: "not_assessed", kanjiLiteracy: "not_assessed" } });
-    expect(finished.review).toHaveLength(14);
-    expect(finished.review.filter((item: { correct: boolean | null }) => item.correct === true)).toHaveLength(12);
+    expect(finished).toMatchObject({ status: "complete", revision: 2, script, result: { correct: 15, objectivePercent: 100, passed: true, mastery: false, production: "needs_review", speaking: "not_assessed", kanjiLiteracy: "not_assessed" } });
+    expect(finished.review).toHaveLength(17);
+    expect(finished.review.filter((item: { correct: boolean | null }) => item.correct === true)).toHaveLength(15);
     expect(await (await app.request(`/attempts/${fresh.id}`)).json()).toEqual(finished);
     expect(await (await app.request(`/attempts/${fresh.id}/finish`, { body: { revision: 1 } })).json()).toEqual(finished);
     expect((await app.request(`/attempts/${fresh.id}/voice`, { body: {} })).status).toBe(404);
@@ -160,8 +162,8 @@ describe("real Worker and D1 end-to-end", () => {
     expect(progress.enrolment).toEqual({ trackId: TRACK_ID, script });
     const reviews = await (await app.request("/me/reviews")).json();
     expect(reviews.consumerStatus).toBe("not_integrated");
-    expect(reviews.events).toHaveLength(12);
-    expect(new Set(reviews.events.map((e: { id: string }) => e.id)).size).toBe(12);
+    expect(reviews.events).toHaveLength(15);
+    expect(new Set(reviews.events.map((e: { id: string }) => e.id)).size).toBe(15);
     const exported = await (await app.request("/me/export")).json();
     const { review: _review, ...stored } = finished;
     expect(exported.attempts).toEqual([stored]);
@@ -205,7 +207,7 @@ describe("real Worker and D1 end-to-end", () => {
     expect(await (await app.request(`/attempts/${id}/answers`, { body: snapshot })).json()).toEqual({ attemptId: id, revision: 1 });
     const finishes = await Promise.all(Array.from({ length: 8 }, () => app.request(`/attempts/${id}/finish`, { body: { revision: 2 } }).then((r) => r.json())));
     expect(finishes.every((a) => a.status === "complete" && a.revision === 3)).toBe(true);
-    expect((await app.db!.prepare("SELECT COUNT(*) AS n FROM n5_review_events").first())?.n).toBe(12);
+    expect((await app.db!.prepare("SELECT COUNT(*) AS n FROM n5_review_events").first())?.n).toBe(15);
     expect((await app.request(`/attempts/${id}/answers`, { body: { ...snapshot, revision: 3, idempotencyKey: "after-finish" } })).status).toBe(409);
   });
 
@@ -354,7 +356,7 @@ describe("PR review regressions", () => {
     await app.request(`/attempts/${fresh.id}/answers`, { body: { revision: 0, idempotencyKey: "answer", answers: correctAnswers() } });
     expect((await app.request(`/attempts/${fresh.id}/finish`, { body: { revision: 1 } })).status).toBe(200);
     expect((await app.request(`/attempts/${fresh.id}`, { method: "DELETE" })).status).toBe(409);
-    expect((await (await app.request("/me/reviews")).json()).events).toHaveLength(12);
+    expect((await (await app.request("/me/reviews")).json()).events).toHaveLength(15);
   });
 
   it.each(["answers", "finish"])("keeps abandon/%s races atomic", async (action) => {
@@ -372,7 +374,7 @@ describe("PR review regressions", () => {
       for (const table of ["n5_answer_requests", "n5_review_events"]) expect((await app.db!.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first())?.n).toBe(0);
     } else {
       expect(await stored.json()).toMatchObject({ status: "complete" });
-      expect((await (await app.request("/me/reviews")).json()).events).toHaveLength(12);
+      expect((await (await app.request("/me/reviews")).json()).events).toHaveLength(15);
     }
   });
 

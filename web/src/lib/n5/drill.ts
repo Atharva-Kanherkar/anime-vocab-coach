@@ -1,5 +1,6 @@
 /** Instant-feedback recognition rounds built from a lesson's vocabulary. Pure and seeded. */
-export interface DrillCard { id: string; reading: string; meaning: string; audio: string }
+/** group: kana or kanji of the day. Distractors come from the same group, so a kana is never set against a phrase. */
+export interface DrillCard { id: string; reading: string; meaning: string; audio: string; group?: string }
 export type DrillKind = "meaning" | "word" | "listen";
 export interface DrillRound {
   key: string;
@@ -30,7 +31,9 @@ function shuffled<T>(items: T[], next: () => number): T[] {
 
 export function roundFor(card: DrillCard, cards: DrillCard[], kind: DrillKind, next: () => number, key: string): DrillRound {
   const label = (c: DrillCard) => (kind === "meaning" ? c.reading : c.meaning);
-  const others = shuffled(cards.filter((c) => c.id !== card.id && label(c).toLowerCase() !== label(card).toLowerCase()), next);
+  const sameGroup = cards.filter((c) => c.group === card.group);
+  const pool = sameGroup.length >= 3 ? sameGroup : cards;
+  const others = shuffled(pool.filter((c) => c.id !== card.id && label(c).toLowerCase() !== label(card).toLowerCase()), next);
   const distractors: DrillCard[] = [];
   for (const other of others) {
     if (distractors.length === 2) break;

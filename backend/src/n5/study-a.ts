@@ -229,7 +229,7 @@ export const STUDY_A: UnitSource[] = [
     kind: "study", title: "The te-form",
     canDo: "Make requests, link actions, say what's happening now, and ask permission.",
     notes: [
-      { heading: "Making the て-form", body: ["Learn this table until it is automatic. It is also the base of the た-form in the next unit."],
+      { heading: "Making the て-form", body: ["Learn this table until it is automatic. It is also the base of the た-form, two days from now."],
         table: { head: ["verb ends in", "て-form", "example"], rows: [
           ["る (group 2)", "drop る, add て", "たべる → たべて"], ["う つ る", "って", "かう → かって、 まつ → まって"], ["む ぶ ぬ", "んで", "のむ → のんで、 あそぶ → あそんで"],
           ["く", "いて", "かく → かいて"], ["ぐ", "いで", "およぐ → およいで"], ["す", "して", "はなす → はなして"], ["the exceptions", "", "いく → いって、 する → して、 くる → きて"]] },

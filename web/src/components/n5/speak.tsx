@@ -451,7 +451,7 @@ function Speak({ lesson, ownerId }: { lesson: N5Lesson; ownerId: string }) {
         <header className="n5-call-top">
           <span className="n5-call-who">
             <span className="n5-call-dot" data-live={active || undefined} />
-            {conversation ? (active ? "On a call with Haru" : "Call ended") : "Speak with Haru"} · Unit {lesson.unit}
+            {conversation ? (active ? "On a call with Haru" : "Call ended") : "Speak with Haru"} · Day {lesson.unit}
           </span>
           {conversation && <span className="n5-call-clock">{callClock(startedAt ? now - startedAt : 0)}</span>}
           {conversation && active && (
@@ -489,7 +489,7 @@ function Speak({ lesson, ownerId }: { lesson: N5Lesson; ownerId: string }) {
                 <dl className="n5-skill-bars">
                   {[
                     ["Task completion", result.taskCompletion],
-                    ["Using this unit's Japanese", result.targetUse],
+                    ["Using today's Japanese", result.targetUse],
                     ["Conversation and repair", result.interaction],
                   ].map(([label, score]) => (
                     <div key={label as string}>
@@ -521,7 +521,7 @@ function Speak({ lesson, ownerId }: { lesson: N5Lesson; ownerId: string }) {
                   </button>
                   {lesson.nextLessonId && (
                     <Link className="n5-primary" href={`/app/n5/lessons/${lesson.nextLessonId}`}>
-                      Next unit <Icon name="arrow-right" />
+                      Next day <Icon name="arrow-right" />
                     </Link>
                   )}
                 </div>

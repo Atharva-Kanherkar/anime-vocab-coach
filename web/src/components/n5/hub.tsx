@@ -29,7 +29,8 @@ const STATUS_LABEL: Record<N5LessonProgress["status"], string> = {
   passed: "Passed",
 };
 const OUTCOMES = [
-  "Read and write hiragana and katakana from scratch",
+  "Read and write hiragana and katakana from scratch, a few a day",
+  "Handle everyday conversations: cafés, shops, trains, directions and small talk",
   "Tell the time, count things and ask prices",
   "Use verbs and adjectives in every polite and plain form",
   "Choose the right particle for topic, subject, place and time",
@@ -39,10 +40,10 @@ const OUTCOMES = [
   "Sit a full mock of the JLPT N5",
 ];
 const INCLUDES = [
-  ["type", "Hiragana and katakana from scratch"],
-  ["book", "Detailed notes and tables in every unit"],
+  ["type", "A few new kana or kanji every day"],
+  ["book", "One-hour days with detailed notes and tables"],
   ["headphones", "Audio for every word and sentence"],
-  ["chat", "AI speaking partner in the grammar units"],
+  ["chat", "AI speaking partner every day"],
   ["pencil", "AI feedback on your written answers"],
 ] as const satisfies readonly (readonly [IconName, string])[];
 export const STEP_ICON: Record<StepId, IconName> = { learn: "book", drill: "bolt", practice: "clipboard", speak: "mic" };
@@ -70,7 +71,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
   const nextId = progress.nextLessonId ?? course.units[0]?.lessonId;
   const next = course.units.find((u) => u.lessonId === nextId) ?? course.units[0];
   const [expandedSections, setExpandedSections] = useState<Set<number>>(() => new Set([sectionIndex(next?.number ?? 1)]));
-  // Attempts on lessons no longer in the course (the removed anime units) can't be resumed; hide them.
+  // Attempts on lessons no longer in the course (the removed anime units, or the older numbering) can't be resumed; hide them.
   const active = progress.attempts.filter((a) => a.status === "active" && (!a.lessonId || unitIds.has(a.lessonId))).reverse();
   const speakingDone = lessons.filter((l) => l.speaking === "demonstrated").length;
   const minutes = course.units.reduce((sum, u) => sum + stepsFor(u.kind).reduce((m, s) => m + STEP_INFO[s].minutes, 0), 0);
@@ -103,7 +104,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
       return nextOpen;
     });
   const allOpen = expandedSections.size === sections.length;
-  const startLabel = progress.enrolment ? `Continue: Unit ${next?.number}` : "Start Unit 1";
+  const startLabel = progress.enrolment ? `Continue: Day ${next?.number}` : "Start Day 1";
   const chooseScript = (s: N5Script) => {
     setScript(s);
     setKey(null);
@@ -122,7 +123,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
             <strong>{percent}%</strong> complete
           </div>
           <span className="n5-muted">
-            {passed}/{total} units passed{speakingDone ? ` · ${speakingDone} spoken` : ""}
+            {passed}/{total} days passed{speakingDone ? ` · ${speakingDone} spoken` : ""}
           </span>
           <span className="n5-bar" aria-hidden>
             <span style={{ width: `${percent}%` }} />
@@ -155,7 +156,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           <div className="n5-card-next">
             <span className="n5-eyebrow">{progress.enrolment ? "Up next" : "Start here"}</span>
             <strong>
-              Unit {next.number}: {next.title}
+              Day {next.number}: {next.title}
             </strong>
             <small className="n5-muted">{unitLabel(next)}</small>
           </div>
@@ -194,15 +195,15 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
             <Link href="/app">AnimeVocab</Link> <span aria-hidden>›</span> Japanese <span aria-hidden>›</span> JLPT N5
           </nav>
           <h1>Japanese for Beginners: JLPT N5</h1>
-          <p className="n5-hero-sub">Start with hiragana and finish with a mock JLPT N5: detailed notes, words and grammar, graded practice, and an AI speaking partner.</p>
+          <p className="n5-hero-sub">One hour a day: a few new kana or kanji, an everyday conversation or a grammar point, graded practice, and an AI speaking partner. Day 1 starts from zero; day {total} is a mock JLPT N5.</p>
           <div className="n5-hero-tags">
             <span className="n5-pill">Beginner</span>
             <span className="n5-pill">Romaji or kana</span>
             <span className="n5-pill n5-pill-warn">Unreviewed preview</span>
           </div>
           <ul className="n5-hero-meta">
-            <li>{total} units</li>
-            <li>Kana from scratch</li>
+            <li>{total} days</li>
+            <li>About an hour a day</li>
             <li>{words}+ words</li>
             <li>~{Math.round(minutes / 60)} hours</li>
             <li>AI speaking practice</li>
@@ -244,7 +245,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
             <div className="n5-syllabus-head">
               <h2 id="n5-content-title">Course content</h2>
               <span className="n5-muted">
-                {sections.length} sections · {total} units
+                {sections.length} sections · {total} days
               </span>
               <button type="button" className="n5-link" onClick={() => setExpandedSections(allOpen ? new Set() : new Set(sections.map((_, i) => i)))}>
                 {allOpen ? "Collapse all sections" : "Expand all sections"}
@@ -265,7 +266,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
                         Section {index + 1}: {section.title}
                       </strong>
                       <span className="n5-muted">
-                        {sectionPassed}/{units.length} passed · {units.length} units
+                        {sectionPassed}/{units.length} passed · {units.length} days
                       </span>
                     </button>
                     {expanded && (
@@ -283,14 +284,14 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
                                 className="n5-syl-unit"
                                 disabled={!script || Boolean(busy)}
                                 onClick={() => open(u.lessonId)}
-                                aria-label={`Unit ${u.number}: ${u.title}. ${STATUS_LABEL[status]}`}
+                                aria-label={`Day ${u.number}: ${u.title}. ${STATUS_LABEL[status]}`}
                               >
                                 <span className="n5-check" data-state={status === "passed" ? "done" : isNext ? "current" : done.size ? "partial" : "todo"} aria-hidden>
                                   {status === "passed" && <Icon name="check" size={12} />}
                                 </span>
                                 <span className="n5-syl-text">
                                   <strong>
-                                    Unit {u.number}: {u.title}
+                                    Day {u.number}: {u.title}
                                   </strong>
                                   <small>{unitLabel(u)}</small>
                                 </span>
@@ -315,7 +316,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           </section>
 
           <section className="n5-box">
-            <h2>How each unit works</h2>
+            <h2>How each day works</h2>
             <ol className="n5-how">
               {(["learn", "drill", "practice", "speak"] as const).map((s, i) => (
                 <li key={s}>
@@ -329,7 +330,7 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
                 </li>
               ))}
             </ol>
-            <p className="n5-muted">Score 80% in Practice to pass a unit. Speaking counts once you&apos;ve spoken at least three replies aloud.</p>
+            <p className="n5-muted">About an hour in all. Score 80% in Practice to pass the day. Speaking counts once you&apos;ve spoken at least three replies aloud.</p>
             <button type="button" className="n5-link" onClick={() => setGuideOpen(true)}>
               Read the full course guide
             </button>
@@ -338,9 +339,9 @@ function HubContent({ catalog, course, progress, ownerId }: Overview & { ownerId
           <section className="n5-about">
             <h2>Good to know</h2>
             <ul>
-              <li>Units 1 to 8 teach hiragana and katakana and always show kana. After them, switch Japanese display to Kana.</li>
+              <li>Days 1 to 20 each teach a few kana, always shown in kana, next to an everyday conversation in your display setting. After day 20, switch Japanese display to Kana.</li>
               <li>Typed answers in kana need a Japanese keyboard: on a Mac, add the Japanese Romaji input and type ka to get か.</li>
-              <li>Kanji appear only in the kanji units and the mock test; everywhere else Japanese is in one script, never mixed.</li>
+              <li>Days 21 to 40 each add about five kanji. Kanji appear only there and in the mock test; everywhere else Japanese is in one script, never mixed.</li>
               <li>All example sentences and questions are original practice material.</li>
               <li>{course.limitation}</li>
             </ul>

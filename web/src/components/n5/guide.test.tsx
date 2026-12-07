@@ -29,25 +29,25 @@ afterEach(() => {
 function Hub({ onStart }: { onStart: () => void }) {
   const [open, setOpen] = useState(!guideSeen());
   const [script, setScript] = useState<N5Script | null>(null);
-  return <CourseGuide open={open} onClose={() => setOpen(false)} script={script} onScript={setScript} startLabel="Start Unit 1" onStart={onStart} />;
+  return <CourseGuide open={open} onClose={() => setOpen(false)} script={script} onScript={setScript} startLabel="Start Day 1" onStart={onStart} />;
 }
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
-it("opens once, asks for a script before moving on, and ends by starting the unit", () => {
+it("opens once, asks for a script before moving on, and ends by starting day 1", () => {
   const onStart = vi.fn();
   const { container } = render(<Hub onStart={onStart} />);
   expect(container.querySelector("dialog")?.open).toBe(true);
   expect(screen.getByRole("heading", { name: "Welcome to your Japanese course" })).toBeTruthy();
   next();
   expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(screen.getByRole("radio", { name: /Kana/ }));
+  fireEvent.click(screen.getByRole("radio", { name: /^Kana/ }));
   next();
-  expect(screen.getByRole("heading", { name: "Every unit has up to four steps" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Every day has four steps" })).toBeTruthy();
   expect(screen.getByText(STEP_GUIDE.learn.why)).toBeTruthy();
   next();
   next();
   expect(screen.getByRole("heading", { name: "Passing and progress" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Start Unit 1" }));
+  fireEvent.click(screen.getByRole("button", { name: "Start Day 1" }));
   expect(onStart).toHaveBeenCalledOnce();
   expect(container.querySelector("dialog")?.open).toBe(false);
   expect(localStorage.getItem(GUIDE_KEY)).toBe("seen");
@@ -57,8 +57,8 @@ it("opens once, asks for a script before moving on, and ends by starting the uni
 });
 it("Escape or Skip closes it for good, and the page dots jump between pages", () => {
   const { container, unmount } = render(<Hub onStart={() => {}} />);
-  fireEvent.click(screen.getByRole("button", { name: "Kana first, page 4" }));
-  expect(screen.getByRole("heading", { name: "Hiragana first, then everything else" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Kana every day, page 4" }));
+  expect(screen.getByRole("heading", { name: "A few kana a day, and something to say" })).toBeTruthy();
   fireEvent(container.querySelector("dialog")!, new Event("cancel", { cancelable: true }));
   expect(container.querySelector("dialog")?.open).toBe(false);
   expect(guideSeen()).toBe(true);

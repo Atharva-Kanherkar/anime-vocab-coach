@@ -1,5 +1,5 @@
 /**
- * Source shapes for the N5 course units in ./kana.ts, ./study-*.ts, ./words.ts and ./kanji.ts.
+ * Source shapes for the N5 course days in ./days.ts, ./study-*.ts, ./words.ts and ./kanji.ts.
  *
  * Every Japanese string uses the source notation in ./text.ts and renders to romaji
  * or kana: spaces between phrases, _ between words, ^ before a name. Example
@@ -11,13 +11,11 @@
  */
 export type Skill = "vocabulary" | "grammar" | "reading" | "listening";
 /**
- * kana: teaches hiragana or katakana. Every field shows kana whatever the learner's
- * display setting, romaji appears only as a pronunciation guide in English text,
- * and there are no typed answers or speaking.
- * kanji: teaches N5 kanji. Kanji may appear in English-side text (prompts,
- * meanings, notes, English choices); Japanese sentences stay kana or romaji.
+ * kana: days 1-20, a few new kana (see KanaBlock) plus an everyday conversation.
+ * study: a grammar or word day, with kanji of the day (see KanjiBlock).
+ * final: the mock test.
  */
-export type UnitKind = "kana" | "study" | "kanji" | "final";
+export type UnitKind = "kana" | "study" | "final";
 export interface ChoiceSource {
   id: string; skill: Skill; prompt: string; choices: string[]; explain: string;
   /** Japanese shown with the prompt (reading passages, "what does X mean?"). */
@@ -39,14 +37,35 @@ export interface NoteSource {
   /** A common wrong belief, then the correction. */
   trap?: string;
 }
+/**
+ * Kana of the day. Every part shows kana whatever the learner's display setting, and
+ * romaji appears only as a pronunciation guide in English text. Japanese here uses
+ * only kana taught on this day or earlier.
+ */
+export interface KanaBlock {
+  notes: NoteSource[];
+  cards: [src: string, meaning: string][];
+  questions: ChoiceSource[];
+}
+export type KanjiRow = [kanji: string, meaning: string, readings: string, word: string];
+/**
+ * Kanji of the day. Kanji may appear in this block's English-side text (prompts,
+ * meanings, notes, English choices); its Japanese stays in the learner's script.
+ * A card is [reading, meaning, kanji]: it shows the kanji, plays the reading, and
+ * its meaning adds the reading.
+ */
+export interface KanjiBlock {
+  body: string[];
+  rows: KanjiRow[];
+  trap?: string;
+  cards: [src: string, meaning: string, kanji: string][];
+  questions: ChoiceSource[];
+  writing: WritingSource[];
+}
 export interface UnitSource {
   title: string;
   canDo: string;
-  /**
-   * [src, meaning] for a word. Kanji units add the written form: [src, meaning, kanji].
-   * The card then shows the kanji, plays src, and its meaning adds the reading.
-   */
-  vocabulary: ([src: string, meaning: string] | [src: string, meaning: string, kanji: string])[];
+  vocabulary: [src: string, meaning: string][];
   grammar: { title: string; explanation: string; examples: [src: string, english: string][] }[];
   dialogue: [speaker: "A" | "B", src: string, english: string][];
   questions: ChoiceSource[];
@@ -55,6 +74,8 @@ export interface UnitSource {
   kind: UnitKind;
   /** Detailed teaching notes shown before the words. */
   notes?: NoteSource[];
+  kana?: KanaBlock;
+  kanji?: KanjiBlock;
 }
 
 export const P = (id: string, skill: Skill, prompt: string, choices: string[], explain: string, extra: Partial<ChoiceSource> = {}): ChoiceSource =>
