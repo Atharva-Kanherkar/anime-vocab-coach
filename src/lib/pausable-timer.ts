@@ -35,9 +35,28 @@ export class PausableTimer {
   freeze(): void {
     if (this.isFrozen) return;
     this.isFrozen = true;
-    if (this.timer) {
-      this.remaining = Math.max(0, this.deadline - Date.now());
+    if (this.timer !== null) {
+      this.remaining = this.remainingMs();
       this.clearTimer();
+    }
+  }
+
+  /** Return the countdown or banked time, or null when disarmed. */
+  remainingMs(): number | null {
+    if (this.timer !== null) return Math.max(0, this.deadline - Date.now());
+    return this.remaining;
+  }
+
+  /** Adjust the remaining time without changing whether the clock is frozen. */
+  extend(deltaMs: number): void {
+    const left = this.remainingMs();
+    if (left === null) return;
+
+    const adjusted = Math.max(0, left + deltaMs);
+    if (this.isFrozen) {
+      this.remaining = adjusted;
+    } else {
+      this.start(adjusted);
     }
   }
 
@@ -78,7 +97,7 @@ export class PausableTimer {
   }
 
   private clearTimer(): void {
-    if (this.timer) clearTimeout(this.timer);
+    if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
   }
 }

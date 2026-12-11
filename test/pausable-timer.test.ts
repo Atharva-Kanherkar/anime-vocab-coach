@@ -101,4 +101,80 @@ describe("PausableTimer", () => {
     expect(timer.armed).toBe(true);
     expect(timer.frozen).toBe(true);
   });
+
+  it("reports time left and extends a running countdown", () => {
+    const fire = vi.fn();
+    const timer = new PausableTimer();
+    timer.arm(1000, fire);
+    vi.advanceTimersByTime(400);
+    expect(timer.remainingMs()).toBe(600);
+
+    timer.extend(300);
+    expect(timer.remainingMs()).toBe(900);
+    vi.advanceTimersByTime(899);
+    expect(fire).not.toHaveBeenCalled();
+    expect(timer.remainingMs()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(fire).toHaveBeenCalledOnce();
+    expect(timer.remainingMs()).toBeNull();
+  });
+
+  it("clamps the reported time when the deadline has passed", () => {
+    const timer = new PausableTimer();
+    timer.arm(1000, vi.fn());
+    vi.setSystemTime(Date.now() + 1500);
+    expect(timer.remainingMs()).toBe(0);
+  });
+
+  it("reports and extends banked time without starting the clock", () => {
+    const fire = vi.fn();
+    const timer = new PausableTimer();
+    timer.arm(1000, fire);
+    vi.advanceTimersByTime(400);
+    timer.freeze();
+    vi.advanceTimersByTime(2000);
+    expect(timer.remainingMs()).toBe(600);
+
+    timer.extend(300);
+    vi.advanceTimersByTime(2000);
+    expect(timer.remainingMs()).toBe(900);
+    expect(fire).not.toHaveBeenCalled();
+    timer.thaw();
+    vi.advanceTimersByTime(899);
+    expect(fire).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it.each([false, true])("clamps a large negative extension (frozen: %s)", (frozen) => {
+    const fire = vi.fn();
+    const timer = new PausableTimer();
+    timer.arm(1000, fire);
+    if (frozen) timer.freeze();
+
+    timer.extend(-1500);
+    expect(timer.remainingMs()).toBe(0);
+    expect(fire).not.toHaveBeenCalled();
+    if (frozen) {
+      vi.advanceTimersByTime(2000);
+      expect(fire).not.toHaveBeenCalled();
+      timer.thaw();
+    }
+    vi.advanceTimersByTime(0);
+    expect(fire).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1000);
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
+  it("ignores extensions while disarmed, even when frozen", () => {
+    const timer = new PausableTimer();
+    timer.extend(500);
+    expect(timer.remainingMs()).toBeNull();
+    timer.freeze();
+    timer.extend(500);
+    expect(timer.remainingMs()).toBeNull();
+    expect(timer.armed).toBe(false);
+    timer.thaw();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
