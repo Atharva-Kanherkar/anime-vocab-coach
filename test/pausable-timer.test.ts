@@ -101,4 +101,97 @@ describe("PausableTimer", () => {
     expect(timer.armed).toBe(true);
     expect(timer.frozen).toBe(true);
   });
+
+  describe("remainingMs()", () => {
+    it("returns ms left while counting", () => {
+      const timer = new PausableTimer();
+      timer.arm(1000, () => {});
+      vi.advanceTimersByTime(400);
+      expect(timer.remainingMs()).toBe(600);
+    });
+
+    it("returns banked ms while frozen", () => {
+      const timer = new PausableTimer();
+      timer.arm(1000, () => {});
+      vi.advanceTimersByTime(400);
+      timer.freeze();
+      vi.advanceTimersByTime(5000);
+      expect(timer.remainingMs()).toBe(600);
+    });
+
+    it("clamps to 0 when overdue", () => {
+      const timer = new PausableTimer();
+      timer.arm(100, () => {});
+      vi.advanceTimersByTime(200);
+      // timer has fired and cleared itself
+      expect(timer.remainingMs()).toBeNull();
+    });
+
+    it("returns null when disarmed", () => {
+      const timer = new PausableTimer();
+      expect(timer.remainingMs()).toBeNull();
+      timer.arm(1000, () => {});
+      timer.clear();
+      expect(timer.remainingMs()).toBeNull();
+    });
+  });
+
+  describe("extend()", () => {
+    it("adds time while counting", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      vi.advanceTimersByTime(800);
+      timer.extend(500);
+      vi.advanceTimersByTime(200);
+      expect(fire).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(500);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("adds time to banked ms while frozen", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      vi.advanceTimersByTime(400);
+      timer.freeze();
+      timer.extend(500);
+      expect(timer.remainingMs()).toBe(1100);
+      timer.thaw();
+      vi.advanceTimersByTime(1099);
+      expect(fire).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("clamps negative delta to 0 while counting and reschedules", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      vi.advanceTimersByTime(200);
+      timer.extend(-5000);
+      // clamped to 0 so it should fire on next tick
+      vi.advanceTimersByTime(0);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("clamps negative delta to 0 while frozen", () => {
+      const fire = vi.fn();
+      const timer = new PausableTimer();
+      timer.arm(1000, fire);
+      timer.freeze();
+      timer.extend(-5000);
+      expect(timer.remainingMs()).toBe(0);
+      timer.thaw();
+      vi.advanceTimersByTime(0);
+      expect(fire).toHaveBeenCalledOnce();
+    });
+
+    it("is a no-op when disarmed", () => {
+      const timer = new PausableTimer();
+      timer.extend(1000);
+      expect(timer.remainingMs()).toBeNull();
+      expect(timer.armed).toBe(false);
+    });
+  });
 });
