@@ -1,6 +1,6 @@
 import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { isOwnerEmail } from "@/lib/entitlements";
+import { isOwnerEmail, normalizeEmail } from "@/lib/entitlements";
 import {
   entitlementToPublicMetadata,
   isPaidSubscription,
@@ -76,7 +76,7 @@ async function findUsersByEmails(emails: string[]): Promise<{
   missing: string[];
 }> {
   const client = await clerkClient();
-  const want = new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  const want = new Set(emails.map(normalizeEmail).filter(Boolean));
   const candidates: Candidate[] = [];
   const found = new Set<string>();
 
