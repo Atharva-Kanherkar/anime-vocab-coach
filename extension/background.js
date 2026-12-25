@@ -34,6 +34,12 @@
   function asNumber(value, fallback = 0) {
     return Number.isFinite(Number(value)) ? Number(value) : fallback;
   }
+  var MAX_WATCH_MIN_PER_DAY = 8 * 60;
+  var WATCH_MIN_CAP_FROM = "2026-12-25";
+  function asWatchMin(value, day) {
+    const min = asNumber(value);
+    return day < WATCH_MIN_CAP_FROM ? min : Math.min(min, MAX_WATCH_MIN_PER_DAY);
+  }
   function asString(value, fallback = "") {
     return typeof value === "string" ? value : fallback;
   }
@@ -123,7 +129,7 @@
           met: asNumber(rec.met),
           judged: asNumber(rec.judged),
           reviews: asNumber(rec.reviews),
-          watchMin: asNumber(rec.watchMin)
+          watchMin: asWatchMin(rec.watchMin, day)
         };
       }).sort((a, b) => a.day.localeCompare(b.day))
     };
@@ -176,7 +182,7 @@
           met: asNumber(rec.met),
           judged: asNumber(rec.judged),
           reviews: asNumber(rec.reviews),
-          watchMin: asNumber(rec.watchMin)
+          watchMin: asWatchMin(rec.watchMin, day)
         };
       }).sort((a, b) => a.day.localeCompare(b.day))
     };

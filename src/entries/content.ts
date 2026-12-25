@@ -45,6 +45,7 @@ import {
 } from "../lib/caption-status";
 import type { DictEntry, LineContext, Settings, SiteAdapter, Target, Token, VocabMap } from "../types";
 import { normalizeHealthCode, recordHealth, type HealthSite } from "../lib/health";
+import { isWatching } from "../lib/watch-time";
 
 /** An audio line whose speech began longer ago than this is too late for the
  * Subtitle Lens: by then the scene has moved on. It still reaches the card
@@ -498,8 +499,7 @@ declare global {
   function startWatchInterval(): void {
     if (watchInterval) return;
     watchInterval = setInterval(async () => {
-      const video = adapter && adapter.getVideo();
-      if (!video || video.paused || video.ended) return;
+      if (!isWatching(adapter && adapter.getVideo(), document)) return;
       await storage.recordWatchTick();
     }, 60000);
   }

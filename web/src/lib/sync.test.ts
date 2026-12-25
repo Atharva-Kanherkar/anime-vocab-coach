@@ -3,7 +3,9 @@ import {
   applyCloudSyncUpdate,
   cloudSnapshotToAnimeVocabExport,
   createCloudSyncEnvelope,
+  MAX_WATCH_MIN_PER_DAY,
   mergeCloudSnapshots,
+  WATCH_MIN_CAP_FROM,
   normalizeCloudSyncSnapshot,
   normalizeAnimeVocabExport,
   pickDueReviews,
@@ -223,6 +225,44 @@ describe("normalizeCloudSyncSnapshot", () => {
       review: { stage: 2, dueAt: "2026-07-05T00:00:00.000Z", lapses: 1 },
     });
     expect(snapshot.daily).toEqual([{ day: "2026-07-03", met: 0, judged: 2, reviews: 0, watchMin: 24 }]);
+  });
+
+  it("caps watch minutes from the cutoff day on, whichever way the push arrives", () => {
+    const exported = normalizeAnimeVocabExport({
+      stats: {
+        daily: {
+          "2026-12-24": { met: 0, judged: 0, reviews: 0, watchMin: 1000 },
+          [WATCH_MIN_CAP_FROM]: { met: 0, judged: 0, reviews: 0, watchMin: 1000 },
+          "2026-12-26": { met: 0, judged: 0, reviews: 0, watchMin: 90 },
+        },
+        cardTimestamps: [],
+      },
+    });
+    const cloud = normalizeCloudSyncSnapshot({
+      schemaVersion: 1,
+      source: "animevocab-extension",
+      words: [],
+      daily: [
+        { day: "2026-12-24", watchMin: 1000 },
+        { day: WATCH_MIN_CAP_FROM, watchMin: 1000 },
+        { day: "2026-12-26", watchMin: 90 },
+      ],
+    });
+    expect(WATCH_MIN_CAP_FROM).toBe("2026-12-25");
+    expect(MAX_WATCH_MIN_PER_DAY).toBe(480);
+    expect(exported.daily.map((d) => d.watchMin)).toEqual([1000, 480, 90]);
+    expect(cloud.daily.map((d) => d.watchMin)).toEqual([1000, 480, 90]);
+  });
+
+  it("keeps a day recorded before the cutoff as it was, so old totals and XP don't drop", () => {
+    const old = { day: "2026-11-02", met: 3, judged: 5, reviews: 2, watchMin: 997 };
+    const viaExport = normalizeAnimeVocabExport({
+      stats: { daily: { [old.day]: { met: 3, judged: 5, reviews: 2, watchMin: 997 } }, cardTimestamps: [] },
+    });
+    const viaCloud = normalizeCloudSyncSnapshot({ schemaVersion: 1, source: "animevocab-extension", words: [], daily: [old] });
+    expect(viaExport.daily).toEqual([old]);
+    expect(viaCloud.daily).toEqual([old]);
+    expect(summarizeSyncSnapshot(viaCloud).watchMinutes).toBe(997);
   });
 
   it("rejects malformed cloud snapshot state", () => {
