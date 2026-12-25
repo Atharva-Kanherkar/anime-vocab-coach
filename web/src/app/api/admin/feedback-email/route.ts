@@ -1,6 +1,6 @@
 import { clerkClient, currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { isOwnerEmail } from "@/lib/entitlements";
+import { isOwnerEmail, normalizeEmail } from "@/lib/entitlements";
 import {
   FEEDBACK_CAMPAIGN,
   bulkMailHeaders,
@@ -68,7 +68,7 @@ async function findUsersByEmails(
   emails: string[]
 ): Promise<{ recipients: Recipient[]; missing: string[] }> {
   const client = await clerkClient();
-  const want = new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean));
+  const want = new Set(emails.map(normalizeEmail).filter(Boolean));
   const recipients: Recipient[] = [];
   const found = new Set<string>();
 
@@ -155,7 +155,7 @@ export async function POST(req: Request) {
   }
 
   const excludeSet = new Set(
-    (body.exclude ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean)
+    (body.exclude ?? []).map(normalizeEmail).filter(Boolean)
   );
   const excluded: string[] = [];
   const recipients: Recipient[] = [];
