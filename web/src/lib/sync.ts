@@ -153,6 +153,22 @@ function asNumber(value: unknown, fallback = 0): number {
   return Number.isFinite(Number(value)) ? Number(value) : fallback;
 }
 
+// Most watch minutes one learner can be credited for in a day. Every push is
+// clamped here, so an extension build that still counts hidden or duplicate
+// tabs can't put a 16-hour day into the cloud copy.
+export const MAX_WATCH_MIN_PER_DAY = 8 * 60;
+
+// First day the ceiling applies to. Day keys are the learner's local date as
+// YYYY-MM-DD (todayKey), so they compare as strings. Earlier days keep what
+// they recorded: clamping them would lower old totals, and the XP and level
+// built on them, on the next sync.
+export const WATCH_MIN_CAP_FROM = "2026-12-25";
+
+function asWatchMin(value: unknown, day: string): number {
+  const min = asNumber(value);
+  return day < WATCH_MIN_CAP_FROM ? min : Math.min(min, MAX_WATCH_MIN_PER_DAY);
+}
+
 function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
@@ -268,7 +284,7 @@ export function normalizeAnimeVocabExport(
           met: asNumber(rec.met),
           judged: asNumber(rec.judged),
           reviews: asNumber(rec.reviews),
-          watchMin: asNumber(rec.watchMin),
+          watchMin: asWatchMin(rec.watchMin, day),
         };
       })
       .sort((a, b) => a.day.localeCompare(b.day)),
@@ -330,7 +346,7 @@ export function normalizeCloudSyncSnapshot(input: unknown, now = new Date()): Cl
           met: asNumber(rec.met),
           judged: asNumber(rec.judged),
           reviews: asNumber(rec.reviews),
-          watchMin: asNumber(rec.watchMin),
+          watchMin: asWatchMin(rec.watchMin, day),
         } satisfies CloudDailyStats;
       })
       .sort((a, b) => a.day.localeCompare(b.day)),

@@ -19,6 +19,9 @@
   }
   var CWS_EXTENSION_ID = "lkjbomofgfonjjbemobacegffepbdnel";
 
+  // web/src/lib/sync.ts
+  var MAX_WATCH_MIN_PER_DAY = 8 * 60;
+
   // src/lib/account-cache.ts
   var SIGN_OUT_SUPPRESSION_MS = 5 * 60 * 1e3;
 
@@ -663,6 +666,16 @@
     });
   }
 
+  // src/lib/watch-time.ts
+  var WATCH_TICK_MIN_GAP_MS = 55e3;
+  function isWatching(video, doc) {
+    return !!video && !video.paused && !video.ended && doc.visibilityState === "visible";
+  }
+  function isNewWatchMinute(lastTickAt, now) {
+    if (typeof lastTickAt !== "number" || !Number.isFinite(lastTickAt)) return true;
+    return now - lastTickAt >= WATCH_TICK_MIN_GAP_MS || now < lastTickAt;
+  }
+
   // src/lib/storage.ts
   var queue2 = Promise.resolve();
   function todayKey() {
@@ -903,14 +916,17 @@
       void trackFeature("card_shown");
     });
   }
-  function recordWatchTick() {
+  var WATCH_TICK_KEY = "watchTickAt";
+  function recordWatchTick(now = Date.now()) {
     return enqueue2(async () => {
-      const r = await chrome.storage.local.get(["stats"]);
+      const r = await chrome.storage.local.get(["stats", WATCH_TICK_KEY]);
+      if (!isNewWatchMinute(r[WATCH_TICK_KEY], now)) return;
       const stats = r.stats || emptyStats();
       const day = todayKey();
       const daily = ensureDaily(stats, day);
+      if (daily.watchMin >= MAX_WATCH_MIN_PER_DAY) return;
       daily.watchMin += 1;
-      await chrome.storage.local.set({ stats });
+      await chrome.storage.local.set({ stats, [WATCH_TICK_KEY]: now });
     });
   }
   function getSyncToken() {
@@ -7280,8 +7296,7 @@
     function startWatchInterval() {
       if (watchInterval) return;
       watchInterval = setInterval(async () => {
-        const video = adapter && adapter.getVideo();
-        if (!video || video.paused || video.ended) return;
+        if (!isWatching(adapter && adapter.getVideo(), document)) return;
         await recordWatchTick();
       }, 6e4);
     }

@@ -6,6 +6,9 @@
   // src/config.ts
   var WEB_URL = "https://animevocab.com";
 
+  // web/src/lib/sync.ts
+  var MAX_WATCH_MIN_PER_DAY = 8 * 60;
+
   // src/lib/account-cache.ts
   var SIGN_OUT_SUPPRESSION_MS = 5 * 60 * 1e3;
 

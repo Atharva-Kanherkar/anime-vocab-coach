@@ -22,7 +22,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { DEV_NO_CLERK } from "@/lib/dev-auth";
 import { resolveExclusions } from "@/lib/owner-exclusions";
 import { listPrefix, planBucket, syncKv, type KvLike, type PlanInfo } from "@/lib/owner-history";
-import { stripSecretSettings, type CloudDailyStats, type CloudSyncEnvelope, type WordState } from "@/lib/sync";
+import { MAX_WATCH_MIN_PER_DAY, WATCH_MIN_CAP_FROM, stripSecretSettings, type CloudDailyStats, type CloudSyncEnvelope, type WordState } from "@/lib/sync";
 import { analyticsCredentials, mapLimit, runQuery, type AnalyticsCredentials } from "@/lib/telemetry-query";
 import {
   EVENT_BLOBS,
@@ -298,6 +298,7 @@ export interface OwnerExport {
 export const EXPORT_README = [
   "users: every Clerk signup. Accounts with excluded=true are the owner and test accounts.",
   "users[].backup.daily: per-day study stats (met, judged, reviews, watchMin) for the learner's whole history. This is the only per-user activity older than 90 days.",
+  `users[].backup.daily[].watchMin: from ${WATCH_MIN_CAP_FROM} (the learner's local date) a minute counts only while the video plays in a visible tab, once per device however many tabs are open, and a day holds at most ${MAX_WATCH_MIN_PER_DAY} (${MAX_WATCH_MIN_PER_DAY / 60} hours). Earlier days are kept as recorded: they counted background and duplicate tabs and can be far too high (16+ hours a day), so read watch time before that date with care.`,
   "users[].monthly: Listening Mode minutes and AI calls per month, from KV meters that expire after about 40 days.",
   "analytics.*.rows: raw Analytics Engine rows, oldest first. AE deletes rows after 90 days, so nothing older exists there.",
   "analytics.*.rows[].weight: how many real events one stored row stands for. Sum weight rather than counting rows.",

@@ -1,6 +1,6 @@
 import { warn } from "./log";
 import { ACCOUNT_CACHE_CLEARED, SIGN_OUT_SUPPRESSION_MS } from "./account-cache";
-import { cloudSnapshotToAnimeVocabExport, mergeCloudSnapshots, normalizeAnimeVocabExport } from "../../web/src/lib/sync";
+import { MAX_WATCH_MIN_PER_DAY, cloudSnapshotToAnimeVocabExport, mergeCloudSnapshots, normalizeAnimeVocabExport } from "../../web/src/lib/sync";
 import { isJapaneseUiLocale, resolveStoredDirection } from "./locale-direction";
 import { checkEligibility, lookupForDirection } from "./scoring";
 import { DEFAULTS, SRS_INTERVALS } from "../types";
@@ -26,6 +26,7 @@ import {
 import { trackExtensionMilestone } from "./extension-events";
 import { trackFeature } from "./feature-events";
 import { stampOnboarding } from "./onboarding-store";
+import { isNewWatchMinute } from "./watch-time";
 
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -406,14 +407,19 @@ export function recordCardShown(base: string): Promise<void> {
   });
 }
 
-export function recordWatchTick(): Promise<void> {
+/** Device-wide time of the last credited minute, shared by every tab. */
+const WATCH_TICK_KEY = "watchTickAt";
+
+export function recordWatchTick(now = Date.now()): Promise<void> {
   return enqueue(async () => {
-    const r = await chrome.storage.local.get(["stats"]);
+    const r = await chrome.storage.local.get(["stats", WATCH_TICK_KEY]);
+    if (!isNewWatchMinute(r[WATCH_TICK_KEY], now)) return;
     const stats: Stats = (r.stats as Stats | undefined) || emptyStats();
     const day = todayKey();
     const daily = ensureDaily(stats, day);
+    if (daily.watchMin >= MAX_WATCH_MIN_PER_DAY) return;
     daily.watchMin += 1;
-    await chrome.storage.local.set({ stats });
+    await chrome.storage.local.set({ stats, [WATCH_TICK_KEY]: now });
   });
 }
 
